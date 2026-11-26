@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { initTheme } from "@earendil-works/pi-coding-agent";
 import { apply, liveOnFile, outcome, piInvocation, startChild } from "./child.ts";
 import { dropForkDrift, endedStates, forkBranch, forkFileText, inspectSessionFile, interruptedRecords, restoreRecords, sanitizeSessionText } from "./fork.ts";
-import { childPrompt, compactNote, customGuidelines, formatModelShortlist, guidelinesHelp, interruptedNote, GUIDELINE_VALUES, LEVELS, parseGuidelines, parseSpawnArgs, resolveModel, resolveThinking, spawnCompletions, spawnNote, STATUS_TOOL_DESCRIPTION, STEER_TOOL_DESCRIPTION, STOP_TOOL_DESCRIPTION, subagentsCompletions, subagentsSection, usageText } from "./prompts.ts";
+import { childPrompt, compactNote, formatModelShortlist, guidelinesHelp, guidelinesOverrideHelp, interruptedNote, GUIDELINE_VALUES, LEVELS, overrideLines, parseGuidelines, parseGuidelinesOverride, parseSpawnArgs, resolveModel, resolveThinking, spawnCompletions, spawnNote, STATUS_TOOL_DESCRIPTION, STEER_TOOL_DESCRIPTION, STOP_TOOL_DESCRIPTION, subagentsCompletions, subagentsSection, userSubagentGuidelinesSection } from "./prompts.ts";
 import { COLOR_ELEMENTS, DEFAULT_FIELDS, FINISHED_VALUES, formatContext, headline, parseAllowNested, parseFinished, parseWidgetColors, parseWidgetFields, priorReport, resultView, statusReport, stopReply, visibleChildren, widgetLines, writeSubagentSettings } from "./ui.ts";
 
 // Minimal session entries: only the fields the code reads.
@@ -574,24 +574,39 @@ test("compactNote lists running sub-agents", () => {
 // What the user writes under "pi-minimal"."subagents" in settings.json becomes the system prompt section.
 const sectionFor = (raw: unknown, models = "a/x, b/y") => subagentsSection(parseGuidelines(raw), models);
 
-test("parseGuidelines: presets, custom lines, bad values, and the legacy guidance string", () => {
+test("parseGuidelines: presets, bad values, and legacy guidance", () => {
 	assert.deepEqual(GUIDELINE_VALUES, ["off", "manual", "default", "often", "always"]);
 	for (const level of GUIDELINE_VALUES) assert.equal(parseGuidelines({ guidelines: level }), level);
 	assert.equal(parseGuidelines(undefined), "default");
 	assert.equal(parseGuidelines({}), "default");
-	assert.deepEqual(parseGuidelines({ guidelines: ["one", "two"] }), { custom: "one\ntwo" });
-	assert.equal(parseGuidelines({ guidelines: [] }), "off");
-	assert.equal(parseGuidelines({ guidelines: [" ", ""] }), "off");
+	assert.equal(parseGuidelines({ guidelines: ["one", "two"] }), "default");
+	assert.equal(parseGuidelines({ guidelines: [] }), "default");
 	for (const bad of ["nope", "Always", 3, ["a", 1], null, true]) assert.equal(parseGuidelines({ guidelines: bad }), "default", String(bad));
 	// legacy `guidance`: only when `guidelines` is absent
 	assert.equal(parseGuidelines({ guidance: "" }), "off");
-	assert.deepEqual(parseGuidelines({ guidance: "Always delegate." }), { custom: "Always delegate." });
+	assert.equal(parseGuidelines({ guidance: "Always delegate." }), "default");
 	assert.equal(parseGuidelines({ guidance: 3 }), "default");
 	assert.equal(parseGuidelines({ guidance: "x", guidelines: "manual" }), "manual");
 	assert.equal(parseGuidelines({ guidance: "x", guidelines: "nope" }), "default");
 });
 
-test("subagentsSection: usage line first, mechanics next, models last; one usage text per level", () => {
+test("parseGuidelinesOverride: reads string or lines, empty becomes '', and falls back to legacy custom values", () => {
+	assert.equal(parseGuidelinesOverride(undefined), "");
+	assert.equal(parseGuidelinesOverride({}), "");
+	assert.equal(parseGuidelinesOverride({ guidelinesOverride: "Delegate tests." }), "Delegate tests.");
+	assert.equal(parseGuidelinesOverride({ guidelinesOverride: ["one", "two"] }), "one\ntwo");
+	assert.equal(parseGuidelinesOverride({ guidelinesOverride: [" ", ""] }), "");
+	for (const bad of [3, ["a", 1], null, true]) assert.equal(parseGuidelinesOverride({ guidelinesOverride: bad }), "", String(bad));
+	// legacy fallback when guidelinesOverride is absent
+	assert.equal(parseGuidelinesOverride({ guidelines: ["one", "two"] }), "one\ntwo");
+	assert.equal(parseGuidelinesOverride({ guidance: "Always delegate." }), "Always delegate.");
+	assert.equal(parseGuidelinesOverride({ guidance: "old", guidelines: "manual" }), "");
+	// explicit guidelinesOverride wins over legacy
+	assert.equal(parseGuidelinesOverride({ guidelinesOverride: "", guidance: "old" }), "");
+	assert.equal(parseGuidelinesOverride({ guidelinesOverride: [], guidelines: ["old"] }), "");
+});
+
+test("subagentsSection: usage line first, mechanics next, models last; off drops the section", () => {
 	const usages = new Set<string>();
 	for (const level of ["manual", "default", "often", "always"]) {
 		const lines = sectionFor({ guidelines: level })!.split("\n");
@@ -604,15 +619,16 @@ test("subagentsSection: usage line first, mechanics next, models last; one usage
 	assert.equal(usages.size, 4);
 	assert.equal(sectionFor({}), sectionFor({ guidelines: "default" }));
 	assert.doesNotMatch(sectionFor({}, "") ?? "", /Available models/);
-});
-
-test("subagentsSection: custom text is labelled, comes first, may span lines; off drops the section", () => {
-	const section = sectionFor({ guidelines: ["Delegate tests.", "Never delegate edits."] })!;
-	assert.ok(section.startsWith("- Usage (set by the user): Delegate tests.\nNever delegate edits.\n- Context: "));
-	assert.ok(section.endsWith("\n\nAvailable models: a/x, b/y"));
 	assert.equal(sectionFor({ guidelines: "off" }), undefined);
 	assert.equal(sectionFor({ guidance: "" }), undefined);
-	assert.ok(sectionFor({ guidance: "old text" })!.startsWith("- Usage (set by the user): old text\n"));
+});
+
+test("userSubagentGuidelinesSection: omitted when empty; non-empty states that user overrides defaults in conflict", () => {
+	assert.equal(userSubagentGuidelinesSection(""), undefined);
+	assert.equal(userSubagentGuidelinesSection("  \n "), undefined);
+	const section = userSubagentGuidelinesSection("Delegate tests.\nNever delegate edits.")!;
+	assert.match(section, /override|conflict/i);
+	assert.match(section, /Delegate tests\.\nNever delegate edits\.$/);
 });
 
 test("section and tool descriptions: peek/redirect tools carry the user-only rule, not the section", () => {
@@ -707,21 +723,21 @@ test("outcome: a failed child keeps its last text, a model error too", () => {
 	assert.deepEqual(outcome([partial] as never, exit(0), false), { status: "failed", output: "overloaded\n\nLast text before it failed:\nhalf done" });
 });
 
-test("guidelinesHelp shows the usage line the agent will see, for every level, custom text and off", () => {
+test("guidelinesHelp and guidelinesOverrideHelp show the prompt line and explain conflict precedence", () => {
 	for (const level of Object.keys(LEVELS) as (keyof typeof LEVELS)[]) assert.ok(guidelinesHelp(level).includes(LEVELS[level]), level);
-	assert.ok(guidelinesHelp({ custom: "Delegate tests." }).includes("- Usage (set by the user): Delegate tests."));
-	assert.match(guidelinesHelp("off"), /no sub-agents section/i);
+	assert.match(guidelinesHelp("off"), /no default sub-agents section/i);
 	for (const g of GUIDELINE_VALUES) assert.match(guidelinesHelp(g), /\/reload/);
+	assert.match(guidelinesHelp("default", true), /override.*conflict/i);
+	assert.match(guidelinesOverrideHelp(""), /override.*conflict/i);
+	assert.match(guidelinesOverrideHelp(""), /\/reload/);
+	assert.match(guidelinesOverrideHelp("Use Haiku for search."), /Use Haiku for search\./);
 });
 
-test("usageText and customGuidelines: the editor starts from what the agent sees and saves lines, never blanks", () => {
-	assert.equal(usageText("manual"), LEVELS.manual.replace("- Usage: ", ""));
-	assert.equal(usageText({ custom: "a\nb" }), "a\nb");
-	assert.equal(usageText("off"), "");
-	assert.deepEqual(customGuidelines("one\ntwo\n\n"), ["one", "two"]);
-	assert.equal(customGuidelines("  \n "), undefined);
-	assert.equal(customGuidelines(undefined), undefined);
-	assert.deepEqual(parseGuidelines({ guidelines: customGuidelines("x\ny") }), { custom: "x\ny" });
+test("overrideLines splits non-empty text into lines and turns blanks into undefined (clears override)", () => {
+	assert.deepEqual(overrideLines("one\ntwo\n\n"), ["one", "two"]);
+	assert.equal(overrideLines("  \n "), undefined);
+	assert.equal(overrideLines(""), undefined);
+	assert.equal(parseGuidelinesOverride({ guidelinesOverride: overrideLines("x\ny") }), "x\ny");
 });
 
 test("parseFinished: next-prompt by default, unknown values fall back", () => {
@@ -773,7 +789,7 @@ test("widgetLines colours: off prints plain text, an override recolours one elem
 	assert.match(minimized, /<success>●<\/success> main agent <accent>\(0\/1\)<\/accent>/);
 });
 
-test("/sa settings: guidelines shows the prompt line, custom opens the editor and saves lines, finished and colours save and apply", async () => {
+test("/sa settings: usage guidelines previews prompt, guidelines override edits/clears independently, finished and colours save", async () => {
 	initTheme();
 	const dir = mkdtempSync(join(tmpdir(), "sa-menu-"));
 	process.env.PI_CODING_AGENT_DIR = dir;
@@ -803,21 +819,28 @@ test("/sa settings: guidelines shows the prompt line, custom opens the editor an
 	const saved = () => JSON.parse(readFileSync(file, "utf8"));
 	assert.ok(screens[0].includes(LEVELS.often.slice(0, 60)), screens[0]); // cycling default -> often showed the usage line the agent sees
 	assert.ok(screens[0].includes("/reload"));
-	assert.equal(editorCalls[0], usageText("often")); // the editor starts from the current text
-	assert.deepEqual(saved()["pi-minimal"].subagents.guidelines, ["Delegate tests.", "Never edit."]);
+	assert.equal(editorCalls[0], ""); // override editor starts from current override (initially empty)
+	assert.equal(saved()["pi-minimal"].subagents.guidelines, "often"); // preset kept alongside override
+	assert.deepEqual(saved()["pi-minimal"].subagents.guidelinesOverride, ["Delegate tests.", "Never edit."]);
 	assert.equal(saved().theme, "dark");
 	assert.equal(saved()["pi-minimal"].subagents.finished, "immediately");
 	assert.equal(saved()["pi-minimal"].subagents.colors, false);
 	assert.equal(editorCalls.length, 1);
 
-	// cancelling or saving blank text writes nothing
-	for (answer of [undefined, "  \n "]) {
-		const before = readFileSync(file, "utf8");
-		presses.push(["\x1b[B", "\r"], ["\x1b"]);
-		await commands.sa("settings", ctx);
-		assert.equal(readFileSync(file, "utf8"), before);
-	}
-	assert.equal(editorCalls[1], "Delegate tests.\nNever edit."); // now it starts from the saved custom text
+	// cancelling (Esc -> undefined) writes nothing and pre-fills saved override
+	answer = undefined;
+	const before = readFileSync(file, "utf8");
+	presses.push(["\x1b[B", "\r"], ["\x1b"]);
+	await commands.sa("settings", ctx);
+	assert.equal(readFileSync(file, "utf8"), before);
+	assert.equal(editorCalls[1], "Delegate tests.\nNever edit.");
+
+	// saving blank text clears guidelinesOverride without touching guidelines preset
+	answer = "  \n ";
+	presses.push(["\x1b[B", "\r"], ["\x1b"]);
+	await commands.sa("settings", ctx);
+	assert.equal(saved()["pi-minimal"].subagents.guidelines, "often");
+	assert.equal("guidelinesOverride" in saved()["pi-minimal"].subagents, false);
 });
 
 test("/sa settings: when the settings file cannot be updated, the menu shows the old value and says so", async () => {
@@ -845,8 +868,34 @@ test("/sa settings: when the settings file cannot be updated, the menu shows the
 	screen = screen.replace(/\x1b\[[0-9;]*m/g, "");
 	assert.equal(notes.length, 3);
 	assert.match(notes[0], /Settings not saved/);
-	assert.match(screen, /guidelines\s+default/);
+	assert.match(screen, /usage guidelines\s+default/);
 	assert.match(screen, /finished sub-agents\s+next-prompt/);
 	assert.match(screen, /widget colours\s+on/);
 	assert.equal(readFileSync(join(dir, "settings.json"), "utf8"), "{ not json");
+});
+
+test("before_agent_start sets user_subagent_guidelines only when guidelinesOverride is non-empty", async () => {
+	const run = async (subagents: Record<string, unknown>) => {
+		const handlers: Record<string, (event: unknown, ctx: unknown) => void> = {};
+		const pi = new Proxy({}, {
+			get: (_t, key) => (key === "on" ? (ev: string, fn: never) => (handlers[ev] = fn) : key === "getSettings" ? () => ({ "pi-minimal": { subagents } }) : key === "events" ? { emit() {} } : () => {}),
+		});
+		(await import("./index.ts")).default(pi as never);
+		handlers.session_start({}, { hasUI: false, modelRegistry: { getAvailable: () => [], getAll: () => [] }, sessionManager: { getSessionFile: () => undefined, getBranch: () => [] } });
+		const sections: Record<string, string> = {};
+		handlers.before_agent_start({ systemPromptOptions: { sections } }, {});
+		return sections;
+	};
+	const plainSections = await run({ guidelines: "default" });
+	assert.ok(plainSections.subagents);
+	assert.equal("user_subagent_guidelines" in plainSections, false);
+
+	const overridden = await run({ guidelines: "often", guidelinesOverride: ["Use Haiku for search."] });
+	assert.ok(overridden.subagents?.includes(LEVELS.often));
+	assert.match(overridden.user_subagent_guidelines ?? "", /conflict/i);
+	assert.match(overridden.user_subagent_guidelines ?? "", /Use Haiku for search\./);
+
+	const offWithOverride = await run({ guidelines: "off", guidelinesOverride: "Only use sub-agents for tests." });
+	assert.equal("subagents" in offWithOverride, false);
+	assert.match(offWithOverride.user_subagent_guidelines ?? "", /Only use sub-agents for tests\./);
 });

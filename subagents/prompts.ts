@@ -29,45 +29,59 @@ export type Level = keyof typeof LEVELS;
 /** Valid `guidelines` strings, in menu order. */
 export const GUIDELINE_VALUES = ["off", ...(Object.keys(LEVELS) as Level[])] as const;
 
-/** A parsed `guidelines` setting: no section, a preset, or the user's own usage text. */
-export type Guidelines = (typeof GUIDELINE_VALUES)[number] | { custom: string };
+/** A parsed `guidelines` preset: no default section, or one of the usage levels. */
+export type Guidelines = (typeof GUIDELINE_VALUES)[number];
 
 const isLine = (l: unknown): l is string => typeof l === "string";
+const rawRecord = (raw: unknown) => (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+const joinText = (v: unknown) => (isLine(v) ? v.trim() : Array.isArray(v) && v.every(isLine) ? v.join("\n").trim() : "");
 
-/** `raw` is the `"pi-minimal"."subagents"` object. `guidance` (a string) is the old name: read only when `guidelines` is absent. */
+/** `raw` is the `"pi-minimal"."subagents"` object. Legacy `guidance: ""` maps to `"off"` when `guidelines` is absent. */
 export function parseGuidelines(raw: unknown): Guidelines {
-	const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-	const custom = (text: string): Guidelines => (text.trim() ? { custom: text.trim() } : "off");
-	if (r.guidelines === undefined) return isLine(r.guidance) ? custom(r.guidance) : "default";
-	const g = r.guidelines;
-	if (GUIDELINE_VALUES.includes(g as never)) return g as Guidelines;
-	return Array.isArray(g) && g.every(isLine) ? custom(g.join("\n")) : "default";
+	const r = rawRecord(raw);
+	if (r.guidelines === undefined) return r.guidance === "" ? "off" : "default";
+	return GUIDELINE_VALUES.includes(r.guidelines as never) ? (r.guidelines as Guidelines) : "default";
+}
+
+/** User override text from `guidelinesOverride` (string or lines). Falls back to legacy custom `guidelines` array or `guidance` string when `guidelinesOverride` is absent. */
+export function parseGuidelinesOverride(raw: unknown): string {
+	const r = rawRecord(raw);
+	if (r.guidelinesOverride !== undefined) return joinText(r.guidelinesOverride);
+	if (Array.isArray(r.guidelines)) return joinText(r.guidelines);
+	return r.guidelines === undefined && isLine(r.guidance) ? r.guidance.trim() : "";
 }
 
 /** Facts about the tool that hold at every level. */
 const MECHANICS = `- Context: A fork (default) sees this conversation, so a brief task suffices; your model and thinking reuse its prompt cache. \`fresh: true\` starts empty and unbiased: the task must carry paths, facts and constraints. \`resume\` continues an ended sub-agent with its context (follow-ups). A lighter model or lower \`thinking\` costs less (retrieval, summaries, mechanical edits); higher \`thinking\` helps hard judgment and debugging.
 - Execution: At top level a sub-agent runs in the background: keep working or end your turn; its report wakes you as a message, and the user sees only a preview, so summarize it. Sub-agents sharing a \`group\` wake you once, when the last ends. \`wait: true\` blocks. Do not poll or sleep; if asked about a pending one, say it is running. Sub-agents share your working directory: give each files no one else edits, and do not redo delegated work.`;
 
-/** The usage line of the section; `undefined` for `off`. */
-const usageLine = (g: Guidelines) => (g === "off" ? undefined : typeof g === "string" ? LEVELS[g] : `- Usage (set by the user): ${g.custom}`);
-
 /** The `subagents` section of the system prompt, or `undefined` for `off`. Built once per session: the text must not change (prompt cache). */
 export function subagentsSection(guidelines: Guidelines, modelShortlist: string): string | undefined {
-	const usage = usageLine(guidelines);
-	if (usage === undefined) return undefined;
-	const body = `${usage}\n${MECHANICS}`;
+	if (guidelines === "off") return undefined;
+	const body = `${LEVELS[guidelines]}\n${MECHANICS}`;
 	return modelShortlist ? `${body}\n\nAvailable models: ${modelShortlist}` : body;
 }
 
-/** What the settings menu shows under `guidelines`: the line the agent will see at this level. */
-export const guidelinesHelp = (g: Guidelines) =>
-	`${usageLine(g) ?? "off: no sub-agents section in the system prompt; the tools stay available."} (applies after /reload)`;
+/** The `user_subagent_guidelines` section, or `undefined` when empty. Only included when the user set an override. */
+export function userSubagentGuidelinesSection(override: string): string | undefined {
+	const text = override.trim();
+	if (!text) return undefined;
+	return `The user set these sub-agent guidelines. They override the default sub-agent instructions when in conflict:\n${text}`;
+}
 
-/** The text the settings editor starts from: the current usage text, without its label. */
-export const usageText = (g: Guidelines) => (g === "off" ? "" : typeof g === "string" ? LEVELS[g].replace("- Usage: ", "") : g.custom);
+/** What the settings menu shows under `usage guidelines`: the line the agent will see at this level. */
+export const guidelinesHelp = (g: Guidelines, hasOverride = false) =>
+	`${g === "off" ? "off: no default sub-agents section in the system prompt; the tools stay available." : LEVELS[g]}${hasOverride ? " User guidelines override wins when in conflict." : ""} (applies after /reload)`;
 
-/** The `guidelines` value for text typed in the editor: its lines, or `undefined` when blank (nothing to save). */
-export const customGuidelines = (text: string | undefined) => (text?.trim() ? text.trim().split("\n") : undefined);
+/** What the settings menu shows under `guidelines override`: conflict rule plus a preview when set. */
+export const guidelinesOverrideHelp = (override: string) => {
+	const text = override.trim();
+	const rule = "Overrides default sub-agent instructions when in conflict. Empty omits the user section from the system prompt. (applies after /reload)";
+	return text ? `${rule} Current: ${text.replace(/\s+/g, " ").slice(0, 120)}` : rule;
+};
+
+/** The `guidelinesOverride` value for text saved in the editor: its lines, or `undefined` when blank (clears the override). */
+export const overrideLines = (text: string) => (text.trim() ? text.trim().split("\n") : undefined);
 
 export const TOOL_DESCRIPTION = `Start or resume a sub-agent with your tools; only its final report returns. Default: background fork, delivered later as a message.`;
 

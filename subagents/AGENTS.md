@@ -50,9 +50,9 @@ inactive. See `README.md` for users.
 - Groups: children sharing `group` wake the agent once, when the last one ends (`deliverLater`
   sets `triggerTurn: false` for the others).
 - Commands: `/sa` (alias `/subagents`) with `spawn`, `minimize`, `settings`. Settings are
-  `fields` (widget columns), `allowNested` (children may spawn), `guidelines` (below),
-  `finished`, `colors` and `colorOverrides`, written by `/sa settings` (all but
-  `colorOverrides`) under `"pi-minimal"."subagents"`. Read at `session_start`; the menu
+  `fields` (widget columns), `allowNested` (children may spawn), `guidelines` and
+  `guidelinesOverride` (below), `finished`, `colors` and `colorOverrides`, written by `/sa settings`
+  (all but `colorOverrides`) under `"pi-minimal"."subagents"`. Read at `session_start`; the menu
   also applies `finished` and `colors` at once (UI only, no prompt effect).
 - `finished` (`next-prompt` default, `immediately`, `never`): `visibleChildren` is the one
   place that decides what the widget shows; the `dismissed` set (filled by the `input`
@@ -71,28 +71,28 @@ inactive. See `README.md` for users.
   `marker`, `elapsed` and `summary` colour every row. `thinking` and `tokens` replace the
   level and ratio colours; `status` also paints the failed count in the one-line view. No menu items per part: 16 parts would bury the
   menu, and `settings.json` is where a theme tweak belongs.
-- Usage levels (`guidelines`: `off | manual | default | often | always | string[]`): the
-  `subagents` section is `<usage line>` + `MECHANICS` + `Available models`. One ordered
-  `LEVELS` table in `prompts.ts` gives the valid values, the menu order and the usage
-  texts; `parseGuidelines` parses once into `"off" | level | { custom }` (bad value:
-  `default`; empty custom text: `off`). Usage comes first because it is the part users
-  change and the model should read it before the facts; `MECHANICS` is neutral and the same
-  at every level, so a custom text cannot drop the facts. Custom text is labelled `(set by
-  the user)`. `off` removes the section only. The section is built once at `session_start`
-  and only assigned in `before_agent_start` (prompt cache); `/sa settings` writes the file
-  and never touches the live section, so changes need `/reload`. The menu item shows the
-  usage line the agent will see (`guidelinesHelp`). `custom guidelines` closes the menu,
-  opens `ctx.ui.editor` (starting from the current usage text), saves the lines, and
-  reopens the menu (a menu inside the editor call would fight for the screen). Cancel or
-  blank text writes nothing. Cycling to a preset replaces saved custom text. A menu change
-  is kept only when the settings file took it; otherwise the value goes back and an error
-  shows. The menu writes the global file; a project's own value still wins there.
+- Usage guidelines & override (`guidelines`: `off | manual | default | often | always`,
+  `guidelinesOverride`: `string | string[]`): `subagents` section is `<usage line>` +
+  `MECHANICS` + `Available models` (`off` omits it). One ordered `LEVELS` table in
+  `prompts.ts` gives the valid values, menu order and usage texts; `parseGuidelines` parses
+  presets (bad value: `default`). `guidelinesOverride` is separate so switching presets never
+  erases user rules: when non-empty, `userSubagentGuidelinesSection` emits a separate
+  `user_subagent_guidelines` section stating that user guidelines override the default
+  instructions when in conflict; when empty, that section is omitted completely (zero tokens).
+  Both sections are frozen at `session_start` (prompt cache); `/sa settings` writes the file
+  and never touches the live sections, so changes need `/reload`. In `/sa settings`,
+  `usage guidelines` previews the usage line (`guidelinesHelp`) and `guidelines override`
+  closes the menu, opens `ctx.ui.editor` pre-filled with the current override, saves lines
+  (blank clears `guidelinesOverride`, Esc cancels without writing), and reopens the menu.
+  Both menu descriptions state that overrides win when in conflict. A menu change is kept
+  only when the settings file took it; otherwise the value goes back and an error shows.
+  The menu writes the global file; a project's own value still wins there.
 - The "use `subagent_status`, `_steer`, `_stop` only when the user asks" rule lives in those
-  tool descriptions, not in the section: a custom or `off` section cannot drop it. The `wait`
+  tool descriptions, not in the section: an override or `off` cannot drop it. The `wait`
   rule lives in the `wait` parameter description only.
-- Legacy `guidance` (string, the old whole-section override) is read only when `guidelines`
-  is absent: `""` means `off`, other text means custom. The package is 0.x: no separate
-  path, and it is documented as deprecated.
+- Legacy `guidance` (string) and legacy custom `guidelines` (`string[]`): read only when
+  `guidelinesOverride` is absent (`guidance: ""` maps to `guidelines: "off"`, other legacy
+  text feeds `guidelinesOverride`). The package is 0.x; `guidance` is documented as deprecated.
 - `writeSubagentSettings` (like todo's) starts from `{}` only for a missing file (ENOENT). A
   malformed or unreadable file throws, and the menu notifies: wiping the user's other
   settings was the old behaviour.
