@@ -54,12 +54,11 @@ file. Settings are read at session start: change them, then `/reload`.
 | --- | --- | --- | --- |
 | `guidelines` | `"off"` \| `"manual"` \| `"default"` \| `"often"` \| `"always"` | `"default"` | Usage preset for the `subagents` prompt section (below). Bad values mean `default`. Applies after `/reload`. Configurable via `/sa settings` (`usage guidelines`), which previews the usage line the agent will see. |
 | `guidelinesOverride` | string \| string[] | none | Your own sub-agent guidelines (lines joined with a newline). Only added to the system prompt (as `user_subagent_guidelines`) when non-empty; overrides default sub-agent instructions when in conflict. Applies after `/reload`. Configurable via `/sa settings` (`guidelines override`, opens an editor; empty clears it, Esc cancels). |
-| `fields` | string[] | `["context", "model", "thinking", "activity", "tools", "tokens", "cost", "elapsed", "summary"]` | Widget columns to display. Valid values: `id`, `context`, `model`, `thinking`, `activity`, `tools`, `tokens`, `cost`, `elapsed`, `group`, `summary`. Read at session start. Configurable via `/sa settings`. |
+| `fields` | string[] | `["model", "activity", "tools", "elapsed"]` | Widget columns to display. Valid values: `id`, `context`, `model`, `thinking`, `activity`, `tools`, `tokens`, `cost`, `elapsed`, `group`, `summary`. Read at session start. Configurable via `/sa settings`. |
 | `allowNested` | boolean | `true` | Allow sub-agents to spawn nested sub-agents. Enforced both programmatically and in the child task prompt without affecting the prompt cache. Read at session start. Configurable via `/sa settings`. |
 | `finished` | `"next-prompt"` \| `"immediately"` \| `"never"` | `"next-prompt"` | When a finished sub-agent leaves the widget: when you send your next prompt, as soon as it ends, or never (it stays for the session). Running ones always show. Takes effect at once. Configurable via `/sa settings`. With `immediately`, finished nested sub-agents leave too (a branch with a running one stays). With `never`, finished rows also survive `/reload`. |
 | `colors` | boolean | `true` | `false` turns every widget colour off: the widget is plain text in your terminal's default colour. Takes effect at once. Configurable via `/sa settings`. |
 | `colorOverrides` | object | `{}` | Recolour single widget parts: `{ "model": "accent", "cost": "success" }`. Keys: the `fields` names plus `status`, `separator`, `branch`, `count`, `marker`. Values: theme colour names (see pi's `docs/themes.md`) (`accent`, `success`, `error`, `warning`, `muted`, `dim`, `text`, `syntaxKeyword`…). Unknown keys or names are ignored (the default colour stays). An override replaces the colour of a running row; per-row parts of finished rows stay dimmed (`separator`, `branch`, `count`, `marker`, `elapsed` and `summary` apply to every row). `thinking` and `tokens` replace the per-level and the 60%/85% usage colours; `status` also colours the failed count in the one-line view. Read at session start. |
-| `guidance` | string | none | Deprecated, use `guidelines` and `guidelinesOverride`. Read only when `guidelines` is absent: `""` means `guidelines: "off"`, any other text populates `guidelinesOverride` (unless `guidelinesOverride` is set). |
 
 Levels of `guidelines`:
 
@@ -88,12 +87,12 @@ The section at `default` (the agent also gets `Available models: …`):
 
 ## Commands
 
-All commands work under `/subagents` or the short alias `/sa`:
+All commands work under `/subagents` or the short alias `/sa`, plus short aliases `/ss` and `/sh`:
 
-- `/subagents spawn [--fresh] [--model <provider/id>] [--thinking <level>] <task>`:
+- `/ss [--fresh] [--model <provider/id>] [--thinking <level>] <task>` (or `/subagents spawn ...`):
   start a background sub-agent (fork by default; `--fresh` for an empty conversation;
   `--model` and `--thinking` to override model/thinking, with Tab completion).
-- `/subagents minimize`: toggle the widget between the full tree and a one-line summary
+- `/sh` (or `/subagents hide`, `/subagents minimize`): toggle the widget between the full tree and a one-line summary
   (follows the same configured `fields`).
 - `/subagents settings`: change `usage guidelines` (presets, with a preview of the usage line), `guidelines override` (an editor; overrides default instructions when in conflict; empty clears, Esc cancels), `allowNested`, `finished`, `colors` and the widget `fields` in a menu
   (saves to the global `~/.pi/agent/settings.json`, so a value set in a project's `.pi/settings.json` still wins there, under `"pi-minimal"."subagents"`; a malformed settings file is

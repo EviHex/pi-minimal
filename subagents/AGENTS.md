@@ -49,11 +49,13 @@ inactive. See `README.md` for users.
   parallel when the model calls several at once.
 - Groups: children sharing `group` wake the agent once, when the last one ends (`deliverLater`
   sets `triggerTurn: false` for the others).
-- Commands: `/sa` (alias `/subagents`) with `spawn`, `minimize`, `settings`. Settings are
-  `fields` (widget columns), `allowNested` (children may spawn), `guidelines` and
-  `guidelinesOverride` (below), `finished`, `colors` and `colorOverrides`, written by `/sa settings`
-  (all but `colorOverrides`) under `"pi-minimal"."subagents"`. Read at `session_start`; the menu
-  also applies `finished` and `colors` at once (UI only, no prompt effect).
+- Commands: `/sa` (alias `/subagents`) with `spawn`, `minimize` (`hide`), `settings`, plus
+  short aliases `/ss` (spawn) and `/sh` (hide/minimize). Settings are `fields` (default: `model`,
+  `activity`, `tools`, `elapsed` — minimal by default; extra columns opt-in), `allowNested`
+  (children may spawn), `guidelines` and `guidelinesOverride` (below), `finished`, `colors`
+  and `colorOverrides`, written by `/sa settings` (all but `colorOverrides`) under
+  `"pi-minimal"."subagents"`. Read at `session_start`; the menu also applies `finished` and
+  `colors` at once (UI only, no prompt effect).
 - `finished` (`next-prompt` default, `immediately`, `never`): `visibleChildren` is the one
   place that decides what the widget shows; the `dismissed` set (filled by the `input`
   event, as before) only matters for `next-prompt`, so switching modes needs no reset.
@@ -90,9 +92,6 @@ inactive. See `README.md` for users.
 - The "use `subagent_status`, `_steer`, `_stop` only when the user asks" rule lives in those
   tool descriptions, not in the section: an override or `off` cannot drop it. The `wait`
   rule lives in the `wait` parameter description only.
-- Legacy `guidance` (string) and legacy custom `guidelines` (`string[]`): read only when
-  `guidelinesOverride` is absent (`guidance: ""` maps to `guidelines: "off"`, other legacy
-  text feeds `guidelinesOverride`). The package is 0.x; `guidance` is documented as deprecated.
 - `writeSubagentSettings` (like todo's) starts from `{}` only for a missing file (ENOENT). A
   malformed or unreadable file throws, and the menu notifies: wiping the user's other
   settings was the old behaviour.

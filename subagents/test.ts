@@ -156,6 +156,13 @@ test("widgetLines renders main agent root, hides id by default, humanizes neutra
 	assert.deepEqual(widgetLines([], plain, 65_000), []);
 	assert.deepEqual(widgetLines([done, running], plain, 65_000), [
 		"● main agent (1/2)",
+		"├─ ✓ first › 10s",
+		"└─ ◈ group: prompt review v4 (0/1)",
+		"   └─ ◐ look at it › claude-opus-5-5 › bash › 3 tools › 1m05s",
+		"      └─ ◐ sub task › grep › 2 tools › 10s",
+	]);
+	assert.deepEqual(widgetLines([done, running], plain, 65_000, ["context", "model", "thinking", "activity", "tools", "tokens", "cost", "elapsed", "summary"]), [
+		"● main agent (1/2)",
 		"├─ ✓ first › 10k/200k (5%) › $0.05 › 10s — all good",
 		"└─ ◈ group: prompt review v4 (0/1)",
 		"   └─ ◐ look at it › context:fork › claude-opus-5-5 › think:med › bash › 3 tools › 58k/1.0M (6%) › $0.12 › 1m05s — checking tests",
@@ -168,7 +175,7 @@ test("widgetLines renders main agent root, hides id by default, humanizes neutra
 		"      └─ ◐ #2.1 sub task › context:fresh › 10s",
 	]);
 	assert.deepEqual(widgetLines([done, running], plain, 65_000, DEFAULT_FIELDS, true), [
-		"● main agent (1/2) › 1 running › 3 tools › $0.17 › 1m05s",
+		"● main agent (1/2) › 1 running › 3 tools › 1m05s",
 	]);
 	assert.deepEqual(widgetLines([done, running], plain, 65_000, ["elapsed"], true), [
 		"● main agent (1/2) › 1m05s",
@@ -463,7 +470,7 @@ test("subagentsCompletions completes spawn/minimize/settings and delegates `spaw
 	const models = [{ provider: "anthropic", id: "claude-haiku-4-5", name: "Claude Haiku" }];
 	assert.deepEqual(
 		subagentsCompletions("", models)?.map((i) => i.label),
-		["spawn", "minimize", "settings"],
+		["spawn", "minimize", "hide", "settings"],
 	);
 	assert.deepEqual(
 		subagentsCompletions("min", models)?.map((i) => i.value),
@@ -546,12 +553,13 @@ test("sanitizeSessionText drops truncated tail lines and unfinished tool-call tu
 	assert.equal(clean[1].id, "u1");
 });
 
-test("widgetLines uses a lowercased session name and shows the main agent cost, expanded and minimized", () => {
+test("widgetLines uses a lowercased session name and shows the main agent cost when cost is enabled", () => {
 	const kid = { id: 1, label: "Audit AUTH", status: "done", tools: 2, cost: 0.1, startedAt: 0, endedAt: 1000, children: [] } as never;
 	const root = { name: "  My Session ", cost: 1.234 };
-	assert.deepEqual(widgetLines([kid], plain, 1000, DEFAULT_FIELDS, false, root), ["● my session (1/1) › $1.23", "└─ ✓ audit auth › $0.10 › 1s"]);
-	assert.equal(widgetLines([kid], plain, 1000, ["elapsed"], false, root)[0], "● my session (1/1)");
-	assert.equal(widgetLines([kid], plain, 1000, DEFAULT_FIELDS, true, root)[0], "● my session (1/1) › 2 tools › $1.33 › 1s");
+	const withCost = [...DEFAULT_FIELDS, "cost"] as never;
+	assert.deepEqual(widgetLines([kid], plain, 1000, withCost, false, root), ["● my session (1/1) › $1.23", "└─ ✓ audit auth › $0.10 › 1s"]);
+	assert.equal(widgetLines([kid], plain, 1000, DEFAULT_FIELDS, false, root)[0], "● my session (1/1)");
+	assert.equal(widgetLines([kid], plain, 1000, withCost, true, root)[0], "● my session (1/1) › 2 tools › $1.33 › 1s");
 	assert.equal(widgetLines([kid], plain, 1000, DEFAULT_FIELDS, false, { name: " ", cost: 0 })[0], "● main agent (1/1)");
 });
 
@@ -574,36 +582,21 @@ test("compactNote lists running sub-agents", () => {
 // What the user writes under "pi-minimal"."subagents" in settings.json becomes the system prompt section.
 const sectionFor = (raw: unknown, models = "a/x, b/y") => subagentsSection(parseGuidelines(raw), models);
 
-test("parseGuidelines: presets, bad values, and legacy guidance", () => {
+test("parseGuidelines: presets and bad values", () => {
 	assert.deepEqual(GUIDELINE_VALUES, ["off", "manual", "default", "often", "always"]);
 	for (const level of GUIDELINE_VALUES) assert.equal(parseGuidelines({ guidelines: level }), level);
 	assert.equal(parseGuidelines(undefined), "default");
 	assert.equal(parseGuidelines({}), "default");
-	assert.equal(parseGuidelines({ guidelines: ["one", "two"] }), "default");
-	assert.equal(parseGuidelines({ guidelines: [] }), "default");
-	for (const bad of ["nope", "Always", 3, ["a", 1], null, true]) assert.equal(parseGuidelines({ guidelines: bad }), "default", String(bad));
-	// legacy `guidance`: only when `guidelines` is absent
-	assert.equal(parseGuidelines({ guidance: "" }), "off");
-	assert.equal(parseGuidelines({ guidance: "Always delegate." }), "default");
-	assert.equal(parseGuidelines({ guidance: 3 }), "default");
-	assert.equal(parseGuidelines({ guidance: "x", guidelines: "manual" }), "manual");
-	assert.equal(parseGuidelines({ guidance: "x", guidelines: "nope" }), "default");
+	for (const bad of ["nope", "Always", 3, ["a", "b"], null, true]) assert.equal(parseGuidelines({ guidelines: bad }), "default", String(bad));
 });
 
-test("parseGuidelinesOverride: reads string or lines, empty becomes '', and falls back to legacy custom values", () => {
+test("parseGuidelinesOverride: reads string or lines, empty or invalid becomes ''", () => {
 	assert.equal(parseGuidelinesOverride(undefined), "");
 	assert.equal(parseGuidelinesOverride({}), "");
 	assert.equal(parseGuidelinesOverride({ guidelinesOverride: "Delegate tests." }), "Delegate tests.");
 	assert.equal(parseGuidelinesOverride({ guidelinesOverride: ["one", "two"] }), "one\ntwo");
 	assert.equal(parseGuidelinesOverride({ guidelinesOverride: [" ", ""] }), "");
 	for (const bad of [3, ["a", 1], null, true]) assert.equal(parseGuidelinesOverride({ guidelinesOverride: bad }), "", String(bad));
-	// legacy fallback when guidelinesOverride is absent
-	assert.equal(parseGuidelinesOverride({ guidelines: ["one", "two"] }), "one\ntwo");
-	assert.equal(parseGuidelinesOverride({ guidance: "Always delegate." }), "Always delegate.");
-	assert.equal(parseGuidelinesOverride({ guidance: "old", guidelines: "manual" }), "");
-	// explicit guidelinesOverride wins over legacy
-	assert.equal(parseGuidelinesOverride({ guidelinesOverride: "", guidance: "old" }), "");
-	assert.equal(parseGuidelinesOverride({ guidelinesOverride: [], guidelines: ["old"] }), "");
 });
 
 test("subagentsSection: usage line first, mechanics next, models last; off drops the section", () => {
@@ -620,7 +613,6 @@ test("subagentsSection: usage line first, mechanics next, models last; off drops
 	assert.equal(sectionFor({}), sectionFor({ guidelines: "default" }));
 	assert.doesNotMatch(sectionFor({}, "") ?? "", /Available models/);
 	assert.equal(sectionFor({ guidelines: "off" }), undefined);
-	assert.equal(sectionFor({ guidance: "" }), undefined);
 });
 
 test("userSubagentGuidelinesSection: omitted when empty; non-empty states that user overrides defaults in conflict", () => {
@@ -775,10 +767,11 @@ test("parseWidgetColors: on by default, only false turns them off, overrides kee
 test("widgetLines colours: off prints plain text, an override recolours one element, a bad token keeps the default", () => {
 	const row = { id: 1, task: "t", mode: "fork", model: "a/gpt", thinking: "", status: "running", activity: "grep", tools: 1, cost: 0.5, startedAt: 0, children: [] } as never;
 	const tagged = { fg: (c: string, t: string) => `<${c}>${t}</${c}>`, getFgAnsi: (c: string) => { if (c === "nope") throw new Error(`Unknown theme color: ${c}`); return ""; }, bold: (t: string) => t } as never;
-	const lines = (colors?: ReturnType<typeof parseWidgetColors>) => widgetLines([row], tagged, 5000, DEFAULT_FIELDS, false, undefined, colors);
+	const withCost = ["context", "model", "activity", "tools", "cost", "elapsed"] as never;
+	const lines = (colors?: ReturnType<typeof parseWidgetColors>) => widgetLines([row], tagged, 5000, withCost, false, undefined, colors);
 	assert.deepEqual(lines(), lines(parseWidgetColors({}))); // defaults unchanged
 	assert.match(lines()[1], /<syntaxKeyword>gpt<\/syntaxKeyword>/);
-	const off = widgetLines([row], tagged, 5000, DEFAULT_FIELDS, false, undefined, parseWidgetColors({ colors: false }));
+	const off = widgetLines([row], tagged, 5000, withCost, false, undefined, parseWidgetColors({ colors: false }));
 	assert.ok(off.every((l) => !l.includes("<")), off.join("\n"));
 	assert.equal(off[1], "└─ ◐ t › context:fork › gpt › grep › 1 tools › $0.50 › 5s");
 	const over = lines(parseWidgetColors({ colorOverrides: { model: "accent", cost: "nope", separator: "error" } }));
@@ -898,4 +891,19 @@ test("before_agent_start sets user_subagent_guidelines only when guidelinesOverr
 	const offWithOverride = await run({ guidelines: "off", guidelinesOverride: "Only use sub-agents for tests." });
 	assert.equal("subagents" in offWithOverride, false);
 	assert.match(offWithOverride.user_subagent_guidelines ?? "", /Only use sub-agents for tests\./);
+});
+
+test("registers /ss and /sh shortcuts alongside /subagents and /sa", async () => {
+	const commands: Record<string, { handler: (args: string, ctx: unknown) => Promise<void> }> = {};
+	const pi = new Proxy({}, {
+		get: (_t, key) => (key === "registerCommand" ? (name: string, spec: never) => (commands[name] = spec) : key === "events" ? { emit() {} } : () => {}),
+	});
+	(await import("./index.ts")).default(pi as never);
+	assert.deepEqual(Object.keys(commands).sort(), ["sa", "sh", "ss", "subagents"]);
+	const notes: string[] = [];
+	const ctx = { ui: { notify: (msg: string) => notes.push(msg) } };
+	await commands.sh.handler("", ctx);
+	await commands.ss.handler("", ctx);
+	assert.match(notes[0], /No sub-agent to show/);
+	assert.match(notes[1], /Usage: \/ss/);
 });

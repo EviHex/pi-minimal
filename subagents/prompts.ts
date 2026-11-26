@@ -36,19 +36,15 @@ const isLine = (l: unknown): l is string => typeof l === "string";
 const rawRecord = (raw: unknown) => (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 const joinText = (v: unknown) => (isLine(v) ? v.trim() : Array.isArray(v) && v.every(isLine) ? v.join("\n").trim() : "");
 
-/** `raw` is the `"pi-minimal"."subagents"` object. Legacy `guidance: ""` maps to `"off"` when `guidelines` is absent. */
+/** `raw` is the `"pi-minimal"."subagents"` object. */
 export function parseGuidelines(raw: unknown): Guidelines {
-	const r = rawRecord(raw);
-	if (r.guidelines === undefined) return r.guidance === "" ? "off" : "default";
-	return GUIDELINE_VALUES.includes(r.guidelines as never) ? (r.guidelines as Guidelines) : "default";
+	const g = rawRecord(raw).guidelines;
+	return GUIDELINE_VALUES.includes(g as never) ? (g as Guidelines) : "default";
 }
 
-/** User override text from `guidelinesOverride` (string or lines). Falls back to legacy custom `guidelines` array or `guidance` string when `guidelinesOverride` is absent. */
+/** User override text from `guidelinesOverride` (string or lines). Empty when unset or invalid. */
 export function parseGuidelinesOverride(raw: unknown): string {
-	const r = rawRecord(raw);
-	if (r.guidelinesOverride !== undefined) return joinText(r.guidelinesOverride);
-	if (Array.isArray(r.guidelines)) return joinText(r.guidelines);
-	return r.guidelines === undefined && isLine(r.guidance) ? r.guidance.trim() : "";
+	return joinText(rawRecord(raw).guidelinesOverride);
 }
 
 /** Facts about the tool that hold at every level. */
@@ -280,6 +276,7 @@ export function spawnCompletions(argumentText: string, models: ModelRef[]) {
 const SUBCOMMANDS = [
 	{ name: "spawn", value: "spawn ", description: "Start a background sub-agent [--fresh] [--model] [--thinking] <task>" },
 	{ name: "minimize", value: "minimize", description: "Toggle the widget between full tree and one-line summary" },
+	{ name: "hide", value: "hide", description: "Alias for minimize: toggle the widget between full tree and one-line summary" },
 	{ name: "settings", value: "settings", description: "Change settings: guidelines, nested sub-agents, widget fields" },
 ];
 

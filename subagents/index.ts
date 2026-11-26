@@ -23,6 +23,7 @@ import {
 	parseSpawnArgs,
 	resolveModel,
 	resolveThinking,
+	spawnCompletions,
 	spawnNote,
 	STATUS_TOOL_DESCRIPTION,
 	STEER_TOOL_DESCRIPTION,
@@ -503,37 +504,48 @@ export default function (pi: ExtensionAPI) {
 		}
 	};
 
+	const toggleMinimize = (ctx: ExtensionContext) => {
+		minimized = !minimized;
+		refresh();
+		if (!visibleChildren(children, dismissed, finished).length) ctx.ui.notify("No sub-agent to show.", "info");
+	};
+
+	const runSpawn = (argText: string, ctx: ExtensionContext) => {
+		const { fresh, model, thinking, task } = parseSpawnArgs(argText);
+		if (!task) return ctx.ui.notify("Usage: /ss [--fresh] [--model <provider/id>] [--thinking <level>] <task>", "warning");
+		try {
+			const child = launch(task, ctx, { fresh, model, thinking });
+			deliverLater(child);
+			pi.sendMessage({ customType: "subagent", content: spawnNote(child.id, task, fresh), display: true }, { triggerTurn: false });
+		} catch (error) {
+			ctx.ui.notify(`${(error as Error).message}`, "error");
+		}
+	};
+
 	const handleCommand = async (args: string, ctx: ExtensionContext) => {
 		const trimmed = args.trim();
-		if (trimmed === "minimize") {
-			minimized = !minimized;
-			refresh();
-			if (!visibleChildren(children, dismissed, finished).length) ctx.ui.notify("No sub-agent to show.", "info");
-			return;
-		}
+		if (trimmed === "minimize" || trimmed === "hide") return toggleMinimize(ctx);
 		if (trimmed === "settings") return openSettings(ctx);
-		if (trimmed === "spawn" || trimmed.startsWith("spawn ")) {
-			const { fresh, model, thinking, task } = parseSpawnArgs(trimmed.slice("spawn".length));
-			if (!task) return ctx.ui.notify("Usage: /subagents spawn [--fresh] [--model <provider/id>] [--thinking <level>] <task>", "warning");
-			try {
-				const child = launch(task, ctx, { fresh, model, thinking });
-				deliverLater(child);
-				pi.sendMessage({ customType: "subagent", content: spawnNote(child.id, task, fresh), display: true }, { triggerTurn: false });
-			} catch (error) {
-				ctx.ui.notify(`${(error as Error).message}`, "error");
-			}
-			return;
-		}
-		ctx.ui.notify("Usage: /sa [spawn [--fresh] [--model] [--thinking] <task> | minimize | settings]", "info");
+		if (trimmed === "spawn" || trimmed.startsWith("spawn ")) return runSpawn(trimmed.slice("spawn".length), ctx);
+		ctx.ui.notify("Usage: /sa [spawn [--fresh] [--model] [--thinking] <task> | minimize | hide | settings]", "info");
 	};
 
 	const commandSpec = {
-		description: "Manage sub-agents: /subagents [spawn | minimize | settings] (alias: /sa)",
+		description: "Manage sub-agents: /subagents [spawn | minimize | hide | settings] (alias: /sa)",
 		getArgumentCompletions: (prefix: string) => subagentsCompletions(prefix, session ? availableModels(session) : []),
 		handler: handleCommand,
 	};
 	pi.registerCommand("subagents", commandSpec);
 	pi.registerCommand("sa", commandSpec);
+	pi.registerCommand("ss", {
+		description: "Start a background sub-agent (shortcut for /subagents spawn)",
+		getArgumentCompletions: (prefix: string) => spawnCompletions(prefix, session ? availableModels(session) : []),
+		handler: async (args, ctx) => runSpawn(args, ctx),
+	});
+	pi.registerCommand("sh", {
+		description: "Toggle the sub-agents widget between full tree and one-line summary (shortcut for /subagents hide)",
+		handler: async (_args, ctx) => toggleMinimize(ctx),
+	});
 
 	// Read at session_start: settings, persisted history, and any live children handed off across `/reload`.
 	pi.on("session_start", (_event, ctx) => {

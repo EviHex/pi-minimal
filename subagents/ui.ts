@@ -7,7 +7,7 @@ import type { SubagentRecord } from "./fork.ts";
 
 export const WIDGET_FIELDS = ["id", "context", "model", "thinking", "activity", "tools", "tokens", "cost", "elapsed", "group", "summary"] as const;
 export type WidgetField = (typeof WIDGET_FIELDS)[number];
-export const DEFAULT_FIELDS: WidgetField[] = ["context", "model", "thinking", "activity", "tools", "tokens", "cost", "elapsed", "summary"];
+export const DEFAULT_FIELDS: WidgetField[] = ["model", "activity", "tools", "elapsed"];
 
 export const FIELD_META: Record<WidgetField, { label: string; description: string }> = {
 	id: { label: "sub-agent id", description: "Show numeric #id prefix on each sub-agent" },
