@@ -11,8 +11,10 @@ import {
 	type ChildMode,
 	childPrompt,
 	compactNote,
+	customGuidelines,
 	formatModelShortlist,
 	GUIDELINE_VALUES,
+	guidelinesHelp,
 	type Guidelines,
 	interruptedNote,
 	parseGuidelines,
@@ -27,8 +29,27 @@ import {
 	subagentsSection,
 	THINKING_LEVELS,
 	TOOL_DESCRIPTION,
+	usageText,
 } from "./prompts.ts";
-import { DEFAULT_FIELDS, FIELD_META, parseAllowNested, parseWidgetFields, priorReport, resultView, statusReport, stopReply, WIDGET_FIELDS, type WidgetField, widgetLines, writeSubagentSettings } from "./ui.ts";
+import {
+	DEFAULT_FIELDS,
+	FIELD_META,
+	type Finished,
+	FINISHED_VALUES,
+	parseAllowNested,
+	parseFinished,
+	parseWidgetColors,
+	parseWidgetFields,
+	priorReport,
+	resultView,
+	statusReport,
+	stopReply,
+	visibleChildren,
+	WIDGET_FIELDS,
+	type WidgetField,
+	widgetLines,
+	writeSubagentSettings,
+} from "./ui.ts";
 
 /** How deep this pi is: 0 for the user's, 1 for a sub-agent, 2 for its sub-agent... */
 const DEPTH = Number(process.env.PI_MINIMAL_SUBAGENT_DEPTH) || 0;
@@ -67,6 +88,8 @@ export default function (pi: ExtensionAPI) {
 	let section: string | undefined; // frozen at session_start: a mid-session change would break the prompt cache
 	let compacting = false; // `/compact` aborts the run first: that abort must not stop the children
 	let widgetFields: WidgetField[] = [...DEFAULT_FIELDS];
+	let widgetColors = parseWidgetColors(undefined);
+	let finished: Finished = "next-prompt"; // when a finished sub-agent leaves the widget
 	let allowNested = ENV_ALLOW_NESTED;
 	let closing = false;
 	let minimized = false;
@@ -99,10 +122,10 @@ export default function (pi: ExtensionAPI) {
 		const running = children.filter((c) => c.status === "running").length;
 		pi.events.emit("subagents:status", { running, total: children.length });
 		if (!session?.hasUI) return;
-		const visible = children.filter((c) => !dismissed.has(c.id));
+		const visible = visibleChildren(children, dismissed, finished);
 		const sessions = session.sessionManager;
 		const mainCost = sessions.getBranch().reduce((sum, e) => sum + (e.type === "message" && e.message.role === "assistant" ? e.message.usage?.cost?.total || 0 : 0), 0);
-		const lines = widgetLines(visible, session.ui.theme, Date.now(), widgetFields, minimized, { name: sessions.getSessionName(), cost: mainCost });
+		const lines = widgetLines(visible, session.ui.theme, Date.now(), widgetFields, minimized, { name: sessions.getSessionName(), cost: mainCost }, widgetColors);
 		session.ui.setWidget(
 			"subagents",
 			lines.length
@@ -351,8 +374,10 @@ export default function (pi: ExtensionAPI) {
 		const save = (patch: Record<string, unknown>) => {
 			try {
 				writeSubagentSettings(settingsFile, patch);
+				return true;
 			} catch (error) {
 				ctx.ui.notify(`Settings not saved: ${(error as Error).message}`, "error");
+				return false;
 			}
 		};
 		const enabled = new Set<WidgetField>(widgetFields);
@@ -379,59 +404,90 @@ export default function (pi: ExtensionAPI) {
 				() => closeSub(fieldsSummary()),
 			);
 		};
-		const topItems = [
-			{
-				id: "guidelines",
-				label: "guidelines",
-				description: "How much the agent uses sub-agents. Applies after /reload. A preset replaces custom text from settings.json.",
-				currentValue: typeof guidelines === "string" ? guidelines : "custom",
-				values: [...GUIDELINE_VALUES],
-			},
-			{
-				id: "allowNested",
-				label: "nested sub-agents",
-				description: "Allow sub-agents to spawn nested sub-agents",
-				currentValue: allowNested ? "on" : "off",
-				values: ["on", "off"],
-			},
-			{
-				id: "fields",
-				label: "widget fields",
-				description: "Choose which columns appear in the sub-agents widget",
-				currentValue: fieldsSummary(),
-				submenu: (_cur: string, closeSub: (selectedValue?: string) => void) => buildFieldsSubmenu(closeSub),
-			},
-		];
-		await ctx.ui.custom<void>((tui, theme, _kb, done) => {
-			const box = new Container();
-			box.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
-			box.addChild(new Text(theme.fg("accent", theme.bold(" sub-agents settings")), 0, 0));
-			const list = new SettingsList(
-				topItems,
-				Math.min(topItems.length, 12),
-				getSettingsListTheme(),
-				(id, val) => {
-					if (id === "allowNested") {
-						allowNested = val === "on";
-						save({ allowNested });
-					} else if (id === "guidelines") {
-						guidelines = val as Guidelines;
-						save({ guidelines: val });
-					}
-				},
-				() => done(),
-			);
-			box.addChild(list);
-			box.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
-			return {
-				render: (w) => box.render(w),
-				invalidate: () => box.invalidate(),
-				handleInput: (data) => {
-					list.handleInput(data);
-					tui.requestRender();
-				},
-			};
-		});
+		/** Shows the menu (built anew each time: the editor changes the settings while it is closed); resolves `true` when the user asked to edit the custom text. */
+		const showMenu = (selected?: string) =>
+			ctx.ui.custom<boolean>((tui, theme, _kb, done) => {
+				const guidelinesValue = () => (typeof guidelines === "string" ? guidelines : "custom");
+				const topItems = [
+					{
+						id: "guidelines",
+						label: "guidelines",
+						description: guidelinesHelp(guidelines),
+						currentValue: guidelinesValue(),
+						values: [...GUIDELINE_VALUES],
+					},
+					// One value: Enter "changes" it to itself, which opens the editor.
+					{ id: "custom", label: "custom guidelines", description: "Write your own usage text for the agent (starts from the current one). Applies after /reload.", currentValue: "edit…", values: ["edit…"] },
+					{
+						id: "allowNested",
+						label: "nested sub-agents",
+						description: "Allow sub-agents to spawn nested sub-agents",
+						currentValue: allowNested ? "on" : "off",
+						values: ["on", "off"],
+					},
+					{
+						id: "finished",
+						label: "finished sub-agents",
+						description: "When a finished sub-agent leaves the widget: at your next prompt, immediately, or never.",
+						currentValue: finished,
+						values: [...FINISHED_VALUES],
+					},
+					{
+						id: "colors",
+						label: "widget colours",
+						description: "Off: the widget is plain text. To recolour single parts, set colorOverrides in settings.json.",
+						currentValue: widgetColors.enabled ? "on" : "off",
+						values: ["on", "off"],
+					},
+					{
+						id: "fields",
+						label: "widget fields",
+						description: "Choose which columns appear in the sub-agents widget",
+						currentValue: fieldsSummary(),
+						submenu: (_cur: string, closeSub: (selectedValue?: string) => void) => buildFieldsSubmenu(closeSub),
+					},
+				];
+				const box = new Container();
+				box.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
+				box.addChild(new Text(theme.fg("accent", theme.bold(" sub-agents settings")), 0, 0));
+				const list: SettingsList = new SettingsList(
+					topItems,
+					Math.min(topItems.length, 12),
+					getSettingsListTheme(),
+					(id, val) => {
+						if (id === "custom") return done(true);
+						// The list already shows the new value: keep it only when the file took it.
+						const keep = (patch: Record<string, unknown>, apply: () => void, old: string) => (save(patch) ? apply() : list.updateValue(id, old));
+						if (id === "allowNested") keep({ allowNested: val === "on" }, () => (allowNested = val === "on"), allowNested ? "on" : "off");
+						else if (id === "guidelines") {
+							const old = guidelinesValue();
+							keep({ guidelines: val }, () => {
+								guidelines = val as Guidelines;
+								topItems[0].description = guidelinesHelp(guidelines);
+							}, old);
+						} else if (id === "finished") keep({ finished: val }, () => { finished = val as Finished; refresh(); }, finished);
+						else if (id === "colors") keep({ colors: val === "on" }, () => { widgetColors = { ...widgetColors, enabled: val === "on" }; refresh(); }, widgetColors.enabled ? "on" : "off");
+					},
+					() => done(false),
+				);
+				if (selected) list.selectItem(selected);
+				box.addChild(list);
+				box.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
+				return {
+					render: (w) => box.render(w),
+					invalidate: () => box.invalidate(),
+					handleInput: (data) => {
+						list.handleInput(data);
+						tui.requestRender();
+					},
+				};
+			});
+		let selected: string | undefined;
+		while (await showMenu(selected)) {
+			const lines = customGuidelines(await ctx.ui.editor("custom guidelines (applies after /reload)", usageText(guidelines)));
+			if (lines && save({ guidelines: lines })) guidelines = parseGuidelines({ guidelines: lines });
+			selected = "custom";
+		}
 	};
 
 	const handleCommand = async (args: string, ctx: ExtensionContext) => {
@@ -439,7 +495,7 @@ export default function (pi: ExtensionAPI) {
 		if (trimmed === "minimize") {
 			minimized = !minimized;
 			refresh();
-			if (!children.some((c) => !dismissed.has(c.id))) ctx.ui.notify("No sub-agent in this session yet.", "info");
+			if (!visibleChildren(children, dismissed, finished).length) ctx.ui.notify("No sub-agent to show.", "info");
 			return;
 		}
 		if (trimmed === "settings") return openSettings(ctx);
@@ -471,11 +527,13 @@ export default function (pi: ExtensionAPI) {
 		closing = false;
 		session = ctx;
 		currentSessionFile = ctx.sessionManager.getSessionFile();
-		const settings = pi.getSettings() as { "pi-minimal"?: { subagents?: { fields?: unknown; allowNested?: unknown } } };
+		const settings = pi.getSettings() as { "pi-minimal"?: { subagents?: Record<string, unknown> } };
 		guidelines = parseGuidelines(settings["pi-minimal"]?.subagents);
 		const modelShortlist = formatModelShortlist(availableModels(ctx), (settings as { enabledModels?: string[] }).enabledModels, ctx.model?.provider);
 		section = subagentsSection(guidelines, modelShortlist);
 		widgetFields = parseWidgetFields(settings["pi-minimal"]?.subagents?.fields);
+		widgetColors = parseWidgetColors(settings["pi-minimal"]?.subagents);
+		finished = parseFinished(settings["pi-minimal"]?.subagents?.finished);
 		allowNested = ENV_ALLOW_NESTED && parseAllowNested(settings["pi-minimal"]?.subagents?.allowNested);
 		if (DEPTH === 0) {
 			const store = globalThis as Record<symbol, Handoff | undefined>;
@@ -567,7 +625,8 @@ export default function (pi: ExtensionAPI) {
 			tuiRef.terminal.setProgress(false);
 		}
 		tuiRef = undefined;
-		const hasLiveBg = DEPTH === 0 && children.some((c) => c.background && c.status === "running");
+		// `never` keeps finished rows, so a reload hands those over as well.
+		const hasLiveBg = DEPTH === 0 && (children.some((c) => c.background && c.status === "running") || (finished === "never" && children.length > 0));
 		if (hasLiveBg) {
 			children.forEach((c) => c.setOnChange(() => {}));
 			const stopLive = () => children.forEach((c) => c.stop());

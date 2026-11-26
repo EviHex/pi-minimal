@@ -52,9 +52,12 @@ file. Settings are read at session start: change them, then `/reload`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `guidelines` | `"off"` \| `"manual"` \| `"default"` \| `"often"` \| `"always"` \| string[] | `"default"` | How much the agent uses sub-agents: the first line of the `subagents` prompt section. A string is a preset (below); an array is your own text, lines joined with a newline. Bad values mean `default`. Applies after `/reload`. Configurable via `/sa settings` (presets only). |
+| `guidelines` | `"off"` \| `"manual"` \| `"default"` \| `"often"` \| `"always"` \| string[] | `"default"` | How much the agent uses sub-agents: the first line of the `subagents` prompt section. A string is a preset (below); an array is your own text, lines joined with a newline. Bad values mean `default`. Applies after `/reload`. Configurable via `/sa settings`: the item shows the usage line the agent will see; `custom guidelines` opens an editor for your own text. |
 | `fields` | string[] | `["context", "model", "thinking", "activity", "tools", "tokens", "cost", "elapsed", "summary"]` | Widget columns to display. Valid values: `id`, `context`, `model`, `thinking`, `activity`, `tools`, `tokens`, `cost`, `elapsed`, `group`, `summary`. Read at session start. Configurable via `/sa settings`. |
 | `allowNested` | boolean | `true` | Allow sub-agents to spawn nested sub-agents. Enforced both programmatically and in the child task prompt without affecting the prompt cache. Read at session start. Configurable via `/sa settings`. |
+| `finished` | `"next-prompt"` \| `"immediately"` \| `"never"` | `"next-prompt"` | When a finished sub-agent leaves the widget: when you send your next prompt, as soon as it ends, or never (it stays for the session). Running ones always show. Takes effect at once. Configurable via `/sa settings`. With `immediately`, finished nested sub-agents leave too (a branch with a running one stays). With `never`, finished rows also survive `/reload`. |
+| `colors` | boolean | `true` | `false` turns every widget colour off: the widget is plain text in your terminal's default colour. Takes effect at once. Configurable via `/sa settings`. |
+| `colorOverrides` | object | `{}` | Recolour single widget parts: `{ "model": "accent", "cost": "success" }`. Keys: the `fields` names plus `status`, `separator`, `branch`, `count`, `marker`. Values: theme colour names (see pi's `docs/themes.md`) (`accent`, `success`, `error`, `warning`, `muted`, `dim`, `text`, `syntaxKeyword`…). Unknown keys or names are ignored (the default colour stays). An override replaces the colour of a running row; per-row parts of finished rows stay dimmed (`separator`, `branch`, `count`, `marker`, `elapsed` and `summary` apply to every row). `thinking` and `tokens` replace the per-level and the 60%/85% usage colours; `status` also colours the failed count in the one-line view. Read at session start. |
 | `guidance` | string | none | Deprecated, use `guidelines`. Read only when `guidelines` is absent: `""` means `"off"`, any other text is custom text. |
 
 Levels of `guidelines`:
@@ -90,8 +93,8 @@ All commands work under `/subagents` or the short alias `/sa`:
   `--model` and `--thinking` to override model/thinking, with Tab completion).
 - `/subagents minimize`: toggle the widget between the full tree and a one-line summary
   (follows the same configured `fields`).
-- `/subagents settings`: change `guidelines` (presets), `allowNested` and the widget `fields` in a menu
-  (saves to `~/.pi/agent/settings.json` under `"pi-minimal"."subagents"`; a malformed settings file is
+- `/subagents settings`: change `guidelines` (presets, with a preview of the usage line), your own `custom guidelines` (an editor; cancel or blank saves nothing), `allowNested`, `finished`, `colors` and the widget `fields` in a menu
+  (saves to the global `~/.pi/agent/settings.json`, so a value set in a project's `.pi/settings.json` still wins there, under `"pi-minimal"."subagents"`; a malformed settings file is
   left untouched and the menu shows an error).
 
 While any sub-agent is running, a tree shows above

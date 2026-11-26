@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { initTheme } from "@earendil-works/pi-coding-agent";
 import { apply, liveOnFile, outcome, piInvocation, startChild } from "./child.ts";
 import { dropForkDrift, endedStates, forkBranch, forkFileText, inspectSessionFile, interruptedRecords, restoreRecords, sanitizeSessionText } from "./fork.ts";
-import { childPrompt, compactNote, formatModelShortlist, interruptedNote, GUIDELINE_VALUES, parseGuidelines, parseSpawnArgs, resolveModel, resolveThinking, spawnCompletions, spawnNote, STATUS_TOOL_DESCRIPTION, STEER_TOOL_DESCRIPTION, STOP_TOOL_DESCRIPTION, subagentsCompletions, subagentsSection } from "./prompts.ts";
-import { DEFAULT_FIELDS, formatContext, headline, parseAllowNested, parseWidgetFields, priorReport, resultView, statusReport, stopReply, widgetLines, writeSubagentSettings } from "./ui.ts";
+import { childPrompt, compactNote, customGuidelines, formatModelShortlist, guidelinesHelp, interruptedNote, GUIDELINE_VALUES, LEVELS, parseGuidelines, parseSpawnArgs, resolveModel, resolveThinking, spawnCompletions, spawnNote, STATUS_TOOL_DESCRIPTION, STEER_TOOL_DESCRIPTION, STOP_TOOL_DESCRIPTION, subagentsCompletions, subagentsSection, usageText } from "./prompts.ts";
+import { COLOR_ELEMENTS, DEFAULT_FIELDS, FINISHED_VALUES, formatContext, headline, parseAllowNested, parseFinished, parseWidgetColors, parseWidgetFields, priorReport, resultView, statusReport, stopReply, visibleChildren, widgetLines, writeSubagentSettings } from "./ui.ts";
 
 // Minimal session entries: only the fields the code reads.
 const user = (id: string, ts = 1) => ({ type: "message", id, message: { role: "user", content: "hi", timestamp: ts } });
@@ -705,4 +705,148 @@ test("statusReport: the output of a finished sub-agent is marked as information;
 test("outcome: a failed child keeps its last text, a model error too", () => {
 	const partial = { role: "assistant", content: [{ type: "text", text: "half done" }], stopReason: "error", errorMessage: "overloaded" };
 	assert.deepEqual(outcome([partial] as never, exit(0), false), { status: "failed", output: "overloaded\n\nLast text before it failed:\nhalf done" });
+});
+
+test("guidelinesHelp shows the usage line the agent will see, for every level, custom text and off", () => {
+	for (const level of Object.keys(LEVELS) as (keyof typeof LEVELS)[]) assert.ok(guidelinesHelp(level).includes(LEVELS[level]), level);
+	assert.ok(guidelinesHelp({ custom: "Delegate tests." }).includes("- Usage (set by the user): Delegate tests."));
+	assert.match(guidelinesHelp("off"), /no sub-agents section/i);
+	for (const g of GUIDELINE_VALUES) assert.match(guidelinesHelp(g), /\/reload/);
+});
+
+test("usageText and customGuidelines: the editor starts from what the agent sees and saves lines, never blanks", () => {
+	assert.equal(usageText("manual"), LEVELS.manual.replace("- Usage: ", ""));
+	assert.equal(usageText({ custom: "a\nb" }), "a\nb");
+	assert.equal(usageText("off"), "");
+	assert.deepEqual(customGuidelines("one\ntwo\n\n"), ["one", "two"]);
+	assert.equal(customGuidelines("  \n "), undefined);
+	assert.equal(customGuidelines(undefined), undefined);
+	assert.deepEqual(parseGuidelines({ guidelines: customGuidelines("x\ny") }), { custom: "x\ny" });
+});
+
+test("parseFinished: next-prompt by default, unknown values fall back", () => {
+	for (const v of FINISHED_VALUES) assert.equal(parseFinished(v), v);
+	for (const bad of [undefined, "later", 1, null, true]) assert.equal(parseFinished(bad), "next-prompt", String(bad));
+});
+
+test("visibleChildren: running always shows; finished follow the setting", () => {
+	const kids = [{ id: 1, status: "done" }, { id: 2, status: "running" }, { id: 3, status: "failed" }, { id: 4, status: "stopped" }] as never[];
+	const ids = (mode: never, dismissed: number[]) => visibleChildren(kids, new Set(dismissed), mode).map((c: { id: number }) => c.id);
+	assert.deepEqual(ids("next-prompt" as never, []), [1, 2, 3, 4]);
+	assert.deepEqual(ids("next-prompt" as never, [1, 3]), [2, 4]); // the next prompt dismissed these
+	assert.deepEqual(ids("immediately" as never, []), [2]);
+	assert.deepEqual(ids("never" as never, [1, 3]), [1, 2, 3, 4]); // dismissals do not apply
+});
+
+test("visibleChildren: `immediately` also drops finished nested sub-agents, but keeps a branch with a running one", () => {
+	const nest = (id: number, status: string, children: object[] = []) => ({ id, status, children });
+	const tree = [nest(1, "running", [nest(1, "done"), nest(2, "running", [nest(1, "failed"), nest(2, "running")]), nest(3, "stopped", [nest(1, "running")])]), nest(2, "done", [nest(1, "done")])] as never[];
+	const shape = (kids: { id: number; children?: unknown[] }[]): unknown[] => kids.map((k) => [k.id, shape((k.children ?? []) as never[])]);
+	assert.deepEqual(shape(visibleChildren(tree, new Set(), "immediately")), [[1, [[2, [[2, []]]], [3, [[1, []]]]]]]);
+	assert.deepEqual(shape(visibleChildren(tree, new Set(), "next-prompt")), shape(tree)); // other modes keep the tree
+});
+
+test("parseWidgetColors: on by default, only false turns them off, overrides keep known elements with string values", () => {
+	assert.deepEqual(parseWidgetColors(undefined), { enabled: true, overrides: {} });
+	assert.equal(parseWidgetColors({ colors: false }).enabled, false);
+	for (const v of ["off", 0, null]) assert.equal(parseWidgetColors({ colors: v }).enabled, true, String(v));
+	assert.deepEqual(parseWidgetColors({ colorOverrides: { model: "accent", nope: "accent", cost: 3, tools: null } }).overrides, { model: "accent" });
+	assert.deepEqual(parseWidgetColors({ colorOverrides: ["model"] }).overrides, {});
+	assert.deepEqual(parseWidgetColors({ colorOverrides: { constructor: "accent", toString: "accent" } }).overrides, {}); // inherited names are not parts
+	for (const e of ["id", "model", "status", "separator", "branch", "count", "marker"]) assert.ok((COLOR_ELEMENTS as readonly string[]).includes(e), e);
+});
+
+test("widgetLines colours: off prints plain text, an override recolours one element, a bad token keeps the default", () => {
+	const row = { id: 1, task: "t", mode: "fork", model: "a/gpt", thinking: "", status: "running", activity: "grep", tools: 1, cost: 0.5, startedAt: 0, children: [] } as never;
+	const tagged = { fg: (c: string, t: string) => `<${c}>${t}</${c}>`, getFgAnsi: (c: string) => { if (c === "nope") throw new Error(`Unknown theme color: ${c}`); return ""; }, bold: (t: string) => t } as never;
+	const lines = (colors?: ReturnType<typeof parseWidgetColors>) => widgetLines([row], tagged, 5000, DEFAULT_FIELDS, false, undefined, colors);
+	assert.deepEqual(lines(), lines(parseWidgetColors({}))); // defaults unchanged
+	assert.match(lines()[1], /<syntaxKeyword>gpt<\/syntaxKeyword>/);
+	const off = widgetLines([row], tagged, 5000, DEFAULT_FIELDS, false, undefined, parseWidgetColors({ colors: false }));
+	assert.ok(off.every((l) => !l.includes("<")), off.join("\n"));
+	assert.equal(off[1], "└─ ◐ t › context:fork › gpt › grep › 1 tools › $0.50 › 5s");
+	const over = lines(parseWidgetColors({ colorOverrides: { model: "accent", cost: "nope", separator: "error" } }));
+	assert.match(over[1], /<accent>gpt<\/accent>/);
+	assert.match(over[1], /<syntaxString>\$0\.50<\/syntaxString>/); // unknown token: default colour
+	assert.match(over[1], /<error> › <\/error>/);
+	const minimized = widgetLines([row], tagged, 5000, DEFAULT_FIELDS, true, undefined, parseWidgetColors({ colorOverrides: { count: "accent", marker: "success" } }))[0];
+	assert.match(minimized, /<success>●<\/success> main agent <accent>\(0\/1\)<\/accent>/);
+});
+
+test("/sa settings: guidelines shows the prompt line, custom opens the editor and saves lines, finished and colours save and apply", async () => {
+	initTheme();
+	const dir = mkdtempSync(join(tmpdir(), "sa-menu-"));
+	process.env.PI_CODING_AGENT_DIR = dir;
+	const file = join(dir, "settings.json");
+	writeFileSync(file, JSON.stringify({ theme: "dark" }));
+	const commands: Record<string, (args: string, ctx: unknown) => Promise<void>> = {};
+	const pi = new Proxy({}, { get: (_t, key) => (key === "registerCommand" ? (name: string, spec: { handler: never }) => (commands[name] = spec.handler) : key === "getSettings" ? () => ({}) : key === "events" ? { emit() {} } : () => {}) });
+	(await import("./index.ts")).default(pi as never);
+
+	let answer: string | undefined = "Delegate tests.\nNever edit.\n";
+	const editorCalls: (string | undefined)[] = [];
+	const screens: string[] = [];
+	const presses: string[][] = [["\r", "?", "\x1b[B", "\r"], ["\x1b[B", "\x1b[B", "\r", "\x1b[B", "\r", "\x1b"]]; // one script per opening of the menu; "?" takes a screenshot
+	const ui = {
+		theme: plain,
+		notify: () => {},
+		editor: async (_title: string, prefill?: string) => (editorCalls.push(prefill), answer),
+		custom: (factory: (...a: unknown[]) => { render(w: number): string[]; handleInput(d: string): void }) =>
+			new Promise<boolean>((resolve) => {
+				const view = factory({ requestRender() {} }, plain, {}, resolve);
+				for (const key of presses.shift() ?? ["\x1b"]) key === "?" ? screens.push(view.render(100).join("\n")) : view.handleInput(key);
+			}),
+	};
+	const ctx = { mode: "tui", hasUI: true, ui, sessionManager: { getBranch: () => [], getSessionName: () => undefined } };
+	await commands.sa("settings", ctx);
+
+	const saved = () => JSON.parse(readFileSync(file, "utf8"));
+	assert.ok(screens[0].includes(LEVELS.often.slice(0, 60)), screens[0]); // cycling default -> often showed the usage line the agent sees
+	assert.ok(screens[0].includes("/reload"));
+	assert.equal(editorCalls[0], usageText("often")); // the editor starts from the current text
+	assert.deepEqual(saved()["pi-minimal"].subagents.guidelines, ["Delegate tests.", "Never edit."]);
+	assert.equal(saved().theme, "dark");
+	assert.equal(saved()["pi-minimal"].subagents.finished, "immediately");
+	assert.equal(saved()["pi-minimal"].subagents.colors, false);
+	assert.equal(editorCalls.length, 1);
+
+	// cancelling or saving blank text writes nothing
+	for (answer of [undefined, "  \n "]) {
+		const before = readFileSync(file, "utf8");
+		presses.push(["\x1b[B", "\r"], ["\x1b"]);
+		await commands.sa("settings", ctx);
+		assert.equal(readFileSync(file, "utf8"), before);
+	}
+	assert.equal(editorCalls[1], "Delegate tests.\nNever edit."); // now it starts from the saved custom text
+});
+
+test("/sa settings: when the settings file cannot be updated, the menu shows the old value and says so", async () => {
+	initTheme();
+	const dir = mkdtempSync(join(tmpdir(), "sa-menu-"));
+	process.env.PI_CODING_AGENT_DIR = dir;
+	writeFileSync(join(dir, "settings.json"), "{ not json");
+	const commands: Record<string, (args: string, ctx: unknown) => Promise<void>> = {};
+	const pi = new Proxy({}, { get: (_t, key) => (key === "registerCommand" ? (name: string, spec: { handler: never }) => (commands[name] = spec.handler) : key === "getSettings" ? () => ({}) : key === "events" ? { emit() {} } : () => {}) });
+	(await import("./index.ts")).default(pi as never);
+	const notes: string[] = [];
+	let screen = "";
+	const ui = {
+		theme: plain,
+		notify: (text: string) => notes.push(text),
+		custom: (factory: (...a: unknown[]) => { render(w: number): string[]; handleInput(d: string): void }) =>
+			new Promise<boolean>((resolve) => {
+				const view = factory({ requestRender() {} }, plain, {}, resolve);
+				for (const key of ["\r", "\x1b[B", "\x1b[B", "\x1b[B", "\r", "\x1b[B", "\r"]) view.handleInput(key); // guidelines, finished, colours: each fails
+				screen = view.render(100).join("\n");
+				resolve(false);
+			}),
+	};
+	await commands.sa("settings", { mode: "tui", hasUI: true, ui, sessionManager: { getBranch: () => [], getSessionName: () => undefined } });
+	screen = screen.replace(/\x1b\[[0-9;]*m/g, "");
+	assert.equal(notes.length, 3);
+	assert.match(notes[0], /Settings not saved/);
+	assert.match(screen, /guidelines\s+default/);
+	assert.match(screen, /finished sub-agents\s+next-prompt/);
+	assert.match(screen, /widget colours\s+on/);
+	assert.equal(readFileSync(join(dir, "settings.json"), "utf8"), "{ not json");
 });

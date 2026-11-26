@@ -50,9 +50,27 @@ inactive. See `README.md` for users.
 - Groups: children sharing `group` wake the agent once, when the last one ends (`deliverLater`
   sets `triggerTurn: false` for the others).
 - Commands: `/sa` (alias `/subagents`) with `spawn`, `minimize`, `settings`. Settings are
-  `fields` (widget columns) and `allowNested` (children may spawn), both written by
-  `/sa settings` under `"pi-minimal"."subagents"`; `guidelines` is the third key (below).
-  Settings are read at `session_start`.
+  `fields` (widget columns), `allowNested` (children may spawn), `guidelines` (below),
+  `finished`, `colors` and `colorOverrides`, written by `/sa settings` (all but
+  `colorOverrides`) under `"pi-minimal"."subagents"`. Read at `session_start`; the menu
+  also applies `finished` and `colors` at once (UI only, no prompt effect).
+- `finished` (`next-prompt` default, `immediately`, `never`): `visibleChildren` is the one
+  place that decides what the widget shows; the `dismissed` set (filled by the `input`
+  event, as before) only matters for `next-prompt`, so switching modes needs no reset.
+  `immediately` also prunes finished nested snapshots (`stillRunning`), keeping a branch that
+  leads to a running one. `never` makes `session_shutdown` hand over finished children too,
+  otherwise an idle `/reload` would empty the widget.
+  Timed hiding was left out: a clock is another thing to configure; the three modes cover
+  "when I look" (next prompt), "never show" and "always show".
+- Colours: every widget colour goes through one `Paint` (`makePaint`), with a table of
+  default theme colours per part (`DEFAULT_COLORS`). `colors: false` makes it return plain
+  text. `colorOverrides` is checked at the boundary (known part, string) and against the
+  theme at paint time (`getFgAnsi` throws for an unknown name: keep the default). Overrides
+  replace the colour of an active row only; the per-row fields of a finished row stay dim
+  (that is how it differs from a running one), while `separator`, `branch`, `count`,
+  `marker`, `elapsed` and `summary` colour every row. `thinking` and `tokens` replace the
+  level and ratio colours; `status` also paints the failed count in the one-line view. No menu items per part: 16 parts would bury the
+  menu, and `settings.json` is where a theme tweak belongs.
 - Usage levels (`guidelines`: `off | manual | default | often | always | string[]`): the
   `subagents` section is `<usage line>` + `MECHANICS` + `Available models`. One ordered
   `LEVELS` table in `prompts.ts` gives the valid values, the menu order and the usage
@@ -62,8 +80,13 @@ inactive. See `README.md` for users.
   at every level, so a custom text cannot drop the facts. Custom text is labelled `(set by
   the user)`. `off` removes the section only. The section is built once at `session_start`
   and only assigned in `before_agent_start` (prompt cache); `/sa settings` writes the file
-  and never touches the live section, so changes need `/reload`. Custom text is edited in
-  `settings.json` only (no editor in the menu).
+  and never touches the live section, so changes need `/reload`. The menu item shows the
+  usage line the agent will see (`guidelinesHelp`). `custom guidelines` closes the menu,
+  opens `ctx.ui.editor` (starting from the current usage text), saves the lines, and
+  reopens the menu (a menu inside the editor call would fight for the screen). Cancel or
+  blank text writes nothing. Cycling to a preset replaces saved custom text. A menu change
+  is kept only when the settings file took it; otherwise the value goes back and an error
+  shows. The menu writes the global file; a project's own value still wins there.
 - The "use `subagent_status`, `_steer`, `_stop` only when the user asks" rule lives in those
   tool descriptions, not in the section: a custom or `off` section cannot drop it. The `wait`
   rule lives in the `wait` parameter description only.
@@ -143,7 +166,7 @@ inactive. See `README.md` for users.
 - `fork.ts` — `forkBranch`, `forkFileText`, `dropForkDrift` (pure).
 - `child.ts` — `startChild` (spawn, JSONL events), `apply`, `outcome`, `piInvocation`
   (copied from pi's `examples/extensions/subagent`).
-- `ui.ts` — widget lines, settings writer, `statusReport`, `resultView` (tool result and result messages).
+- `ui.ts` — widget lines and colours (`Paint`), `finished` and colour parsing, settings writer, `statusReport`, `resultView` (tool result and result messages).
 - `prompts.ts` — `LEVELS`, `parseGuidelines`, `subagentsSection`, tool descriptions, child prompt, `/sa spawn` note.
 - `test.ts` — `node:test`; children are `node -e` scripts that print JSONL like pi.
 
@@ -152,8 +175,8 @@ inactive. See `README.md` for users.
 - `npm run check -w subagents`. `index.ts` is checked by hand: a parent in `--mode json`
   (foreground, nested) or `--mode rpc` (background, `abort`) with a copy of the agent dir
   whose settings load this package (`PI_CODING_AGENT_DIR`, children inherit it).
-- Not run in a live pi: the `guidelines` menu item and the section in a real prompt (only the
-  parsing, section text and writer are unit-tested).
+- Not run in a live pi: the menu and the section in a real prompt. The `/sa settings` flow
+  (cycling, editor, saving) runs in `test.ts` against fake `pi`, `ctx.ui` and keystrokes.
 - Mutation survivors left: equivalent `??`/`||` swaps, the Bun branch of `piInvocation`
   (only differs inside Bun), and the SIGKILL fallback (5 s; marked `shortcut:`).
 

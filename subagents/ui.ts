@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { getMarkdownTheme, keyHint, type Theme } from "@earendil-works/pi-coding-agent";
+import { getMarkdownTheme, keyHint, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
 import { type Component, Container, Markdown, Text } from "@earendil-works/pi-tui";
 import type { Child, ChildSnapshot, Status } from "./child.ts";
 import type { SubagentRecord } from "./fork.ts";
@@ -37,6 +37,82 @@ export function parseWidgetFields(raw: unknown): WidgetField[] {
 		if (typeof item === "string" && valid.has(item)) seen.add(item as WidgetField);
 	}
 	return [...seen];
+}
+
+/** When a finished sub-agent leaves the widget: at the user's next prompt (default), as soon as it ends, or never. */
+export const FINISHED_VALUES = ["next-prompt", "immediately", "never"] as const;
+export type Finished = (typeof FINISHED_VALUES)[number];
+
+export const parseFinished = (raw: unknown): Finished => (FINISHED_VALUES.includes(raw as never) ? (raw as Finished) : "next-prompt");
+
+type Nested = { status: Status; children?: Nested[] };
+/** Nested sub-agents that still run, and the finished ones that lead to one. */
+const stillRunning = <N extends Nested>(nodes: N[]): N[] =>
+	nodes.map((n) => ({ ...n, children: stillRunning((n.children ?? []) as N[]) })).filter((n) => n.status === "running" || n.children.length);
+
+/** The children the widget shows: running ones always, finished ones as `finished` says. `dismissed` holds those the user's next prompt cleared. */
+export const visibleChildren = <T extends { id: number; status: Status; children?: Nested[] }>(children: T[], dismissed: Set<number>, finished: Finished): T[] => {
+	const shown = children.filter((c) => c.status === "running" || finished === "never" || (finished === "next-prompt" && !dismissed.has(c.id)));
+	return finished === "immediately" ? shown.map((c) => (c.children?.length ? { ...c, children: stillRunning(c.children) } : c)) : shown;
+};
+
+/** Widget parts whose colour can be set, and the theme colour each has by default. */
+const DEFAULT_COLORS = {
+	id: "muted",
+	context: "syntaxOperator",
+	group: "toolTitle",
+	model: "syntaxKeyword",
+	thinking: "thinkingMedium",
+	activity: "syntaxFunction",
+	tools: "muted",
+	tokens: "mdCode",
+	cost: "syntaxString",
+	elapsed: "dim",
+	summary: "dim",
+	status: "warning",
+	separator: "dim",
+	branch: "borderMuted",
+	count: "muted",
+	marker: "accent",
+} as const satisfies Record<string, ThemeColor>;
+export type ColorElement = keyof typeof DEFAULT_COLORS;
+export const COLOR_ELEMENTS = Object.keys(DEFAULT_COLORS) as ColorElement[];
+
+/** `colors: false` turns every widget colour off; `colorOverrides` maps a part to a theme colour name. */
+export interface WidgetColors {
+	enabled: boolean;
+	overrides: Partial<Record<ColorElement, string>>;
+}
+
+/** `raw` is the `"pi-minimal"."subagents"` object. Names of theme colours are checked against the theme when painting. */
+export function parseWidgetColors(raw: unknown): WidgetColors {
+	const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+	const given = r.colorOverrides && typeof r.colorOverrides === "object" && !Array.isArray(r.colorOverrides) ? Object.entries(r.colorOverrides) : [];
+	const overrides = Object.fromEntries(given.filter(([element, token]) => Object.hasOwn(DEFAULT_COLORS, element) && typeof token === "string"));
+	return { enabled: r.colors !== false, overrides };
+}
+
+/** Colours text for a widget part: the override, else `token`, else the part's default. `dim` is for rows that are no longer active. */
+export interface Paint {
+	(element: ColorElement, text: string, token?: ThemeColor): string;
+	dim(text: string): string;
+}
+
+export function makePaint(theme: Theme, colors: WidgetColors = { enabled: true, overrides: {} }): Paint {
+	if (!colors.enabled) return Object.assign((_element: ColorElement, text: string) => text, { dim: (text: string) => text });
+	const known = (token: string) => {
+		try {
+			theme.getFgAnsi(token as ThemeColor);
+			return true;
+		} catch {
+			return false; // an unknown name keeps the default colour
+		}
+	};
+	const picked = Object.entries(colors.overrides).filter(([, token]) => known(token as string)) as [ColorElement, ThemeColor][];
+	const chosen = new Map(picked);
+	return Object.assign((element: ColorElement, text: string, token?: ThemeColor) => theme.fg(chosen.get(element) ?? token ?? DEFAULT_COLORS[element], text), {
+		dim: (text: string) => theme.fg("dim", text),
+	});
 }
 
 /** Merge keys into settings.json under "pi-minimal"."subagents" without disturbing unrelated settings. Throws, and writes nothing, when the file exists but cannot be read or is not a JSON object. */
@@ -78,13 +154,11 @@ export function formatContext(tokens: number, window: number): string {
 	return window ? `${shortTokens(tokens)}/${shortTokens(window)} (${Math.round((tokens / window) * 100)}%)` : shortTokens(tokens);
 }
 
-function colorContext(tokens: number, window: number, theme: Theme): string {
+function colorContext(tokens: number, window: number, paint: Paint): string {
 	const text = formatContext(tokens, window);
 	if (!text) return "";
-	if (!window) return theme.fg("mdCode", text);
-	const ratio = tokens / window;
-	const color = ratio >= 0.85 ? "error" : ratio >= 0.6 ? "warning" : "mdCode";
-	return theme.fg(color, text);
+	const ratio = window ? tokens / window : 0;
+	return paint("tokens", text, ratio >= 0.85 ? "error" : ratio >= 0.6 ? "warning" : undefined);
 }
 
 const STATUS_STYLE: Record<Status, { glyph: string; color: "warning" | "success" | "error" | "muted" }> = {
@@ -107,58 +181,61 @@ const THINKING_COLOR: Record<string, Parameters<Theme["fg"]>[0]> = {
 	max: "thinkingMax",
 };
 
-const colorThinking = (level: string, theme: Theme) =>
-	level ? theme.fg(THINKING_COLOR[level] ?? "thinkingMedium", `think:${shortThinking(level)}`) : "";
+const colorThinking = (level: string, paint: Paint) =>
+	level ? paint("thinking", `think:${shortThinking(level)}`, THINKING_COLOR[level] ?? "thinkingMedium") : "";
 
-const FIELD_RENDERERS: Record<Exclude<WidgetField, "id" | "summary">, (node: ChildSnapshot, theme: Theme, now: number, active: boolean) => string> = {
-	context: (n, t, _now, a) => (n.mode ? t.fg(a ? "syntaxOperator" : "dim", `context:${n.mode}`) : ""),
-	group: (n, t, _now, a) => (n.group ? t.fg(a ? "toolTitle" : "dim", `[${n.group}]`) : ""),
-	model: (n, t, _now, a) => (n.model ? t.fg(a ? "syntaxKeyword" : "dim", shortModel(n.model)) : ""),
-	thinking: (n, t, _now, a) => (n.thinking ? (a ? colorThinking(n.thinking, t) : t.fg("dim", `think:${shortThinking(n.thinking)}`)) : ""),
-	activity: (n, t, _now, a) => (a && n.activity ? t.fg("syntaxFunction", n.activity) : ""),
-	tools: (n, t, _now, a) => (a ? t.fg("muted", `${n.tools} tools`) : ""),
-	tokens: (n, t, _now, a) => {
+/** A field's text, in its colour while the row is active and dimmed after. */
+const shade = (paint: Paint, element: ColorElement, active: boolean, text: string) => (active ? paint(element, text) : paint.dim(text));
+
+const FIELD_RENDERERS: Record<Exclude<WidgetField, "id" | "summary">, (node: ChildSnapshot, paint: Paint, now: number, active: boolean) => string> = {
+	context: (n, p, _now, a) => (n.mode ? shade(p, "context", a, `context:${n.mode}`) : ""),
+	group: (n, p, _now, a) => (n.group ? shade(p, "group", a, `[${n.group}]`) : ""),
+	model: (n, p, _now, a) => (n.model ? shade(p, "model", a, shortModel(n.model)) : ""),
+	thinking: (n, p, _now, a) => (n.thinking ? (a ? colorThinking(n.thinking, p) : p.dim(`think:${shortThinking(n.thinking)}`)) : ""),
+	activity: (n, p, _now, a) => (a && n.activity ? p("activity", n.activity) : ""),
+	tools: (n, p, _now, a) => (a ? p("tools", `${n.tools} tools`) : ""),
+	tokens: (n, p, _now, a) => {
 		const text = formatContext(n.contextTokens ?? 0, n.contextWindow ?? 0);
 		if (!text) return "";
-		return a ? colorContext(n.contextTokens ?? 0, n.contextWindow ?? 0, t) : t.fg("dim", text);
+		return a ? colorContext(n.contextTokens ?? 0, n.contextWindow ?? 0, p) : p.dim(text);
 	},
-	cost: (n, t, _now, a) => (n.cost > 0 ? t.fg(a ? "syntaxString" : "dim", `$${n.cost.toFixed(2)}`) : ""),
-	elapsed: (n, t, now) => t.fg("dim", duration((n.endedAt ?? now) - n.startedAt)),
+	cost: (n, p, _now, a) => (n.cost > 0 ? shade(p, "cost", a, `$${n.cost.toFixed(2)}`) : ""),
+	elapsed: (n, p, now) => p("elapsed", duration((n.endedAt ?? now) - n.startedAt)),
 };
 
 const META_ORDER: Exclude<WidgetField, "id" | "summary">[] = ["context", "group", "model", "thinking", "activity", "tools", "tokens", "cost", "elapsed"];
 
-function renderNode(node: ChildSnapshot, path: string, prefix: string, isLast: boolean, theme: Theme, now: number, show: Set<WidgetField>, out: string[]) {
+function renderNode(node: ChildSnapshot, path: string, prefix: string, isLast: boolean, paint: Paint, now: number, show: Set<WidgetField>, out: string[]) {
 	const active = node.status === "running";
-	const sep = theme.fg("dim", " › ");
-	const branch = theme.fg("borderMuted", `${prefix}${isLast ? "└─ " : "├─ "}`);
+	const sep = paint("separator", " › ");
+	const branch = paint("branch", `${prefix}${isLast ? "└─ " : "├─ "}`);
 	const { glyph, color } = STATUS_STYLE[node.status];
 	const label = oneLine(node.label, 48).toLowerCase();
-	const statusTag = !active && node.status !== "done" ? [theme.fg("dim", node.status)] : [];
-	const parts = [...statusTag, ...META_ORDER.filter((f) => show.has(f)).map((f) => FIELD_RENDERERS[f](node, theme, now, active))].filter(Boolean);
+	const statusTag = !active && node.status !== "done" ? [paint.dim(node.status)] : [];
+	const parts = [...statusTag, ...META_ORDER.filter((f) => show.has(f)).map((f) => FIELD_RENDERERS[f](node, paint, now, active))].filter(Boolean);
 	const meta = parts.join(sep);
-	const summary = show.has("summary") && node.summary ? theme.fg("dim", ` — ${oneLine(node.summary, 44)}`) : "";
-	const icon = theme.fg(active ? color : "dim", glyph);
-	const id = show.has("id") ? `${theme.fg(active ? "muted" : "dim", `#${path}`)} ` : "";
-	const name = active ? label : theme.fg("dim", label);
+	const summary = show.has("summary") && node.summary ? paint("summary", ` — ${oneLine(node.summary, 44)}`) : "";
+	const icon = active ? paint("status", glyph, color) : paint.dim(glyph);
+	const id = show.has("id") ? `${shade(paint, "id", active, `#${path}`)} ` : "";
+	const name = active ? label : paint.dim(label);
 	out.push(`${branch}${icon} ${id}${name}${meta ? `${sep}${meta}` : ""}${summary}`);
 	const nextPrefix = `${prefix}${isLast ? "   " : "│  "}`;
-	(node.children ?? []).forEach((kid, idx, kids) => renderNode(kid, `${path}.${kid.id}`, nextPrefix, idx === kids.length - 1, theme, now, show, out));
+	(node.children ?? []).forEach((kid, idx, kids) => renderNode(kid, `${path}.${kid.id}`, nextPrefix, idx === kids.length - 1, paint, now, show, out));
 }
 
-function minimizedSummary(children: Child[], theme: Theme, now: number, show: Set<WidgetField>, rootCost: number): string {
-	const sep = theme.fg("dim", " › ");
+function minimizedSummary(children: Child[], paint: Paint, now: number, show: Set<WidgetField>, rootCost: number): string {
+	const sep = paint("separator", " › ");
 	const running = children.filter((c) => c.status === "running").length;
 	const failed = children.filter((c) => c.status === "failed").length;
 	const totalTools = children.reduce((sum, c) => sum + (c.tools ?? 0), 0);
 	const totalCost = rootCost + children.reduce((sum, c) => sum + (c.cost ?? 0), 0);
 	const maxElapsed = Math.max(0, ...children.map((c) => (c.endedAt ?? now) - c.startedAt));
 	const parts = [
-		show.has("activity") && running > 0 ? theme.fg("warning", `${running} running`) : "",
-		show.has("activity") && failed > 0 ? theme.fg("error", `${failed} failed`) : "",
-		show.has("tools") && totalTools > 0 ? theme.fg("muted", `${totalTools} tools`) : "",
-		show.has("cost") && totalCost > 0 ? theme.fg("syntaxString", `$${totalCost.toFixed(2)}`) : "",
-		show.has("elapsed") ? theme.fg("dim", duration(maxElapsed)) : "",
+		show.has("activity") && running > 0 ? paint("status", `${running} running`) : "",
+		show.has("activity") && failed > 0 ? paint("status", `${failed} failed`, "error") : "",
+		show.has("tools") && totalTools > 0 ? paint("tools", `${totalTools} tools`) : "",
+		show.has("cost") && totalCost > 0 ? paint("cost", `$${totalCost.toFixed(2)}`) : "",
+		show.has("elapsed") ? paint("elapsed", duration(maxElapsed)) : "",
 	].filter(Boolean);
 	return parts.length ? sep + parts.join(sep) : "";
 }
@@ -186,28 +263,29 @@ function groupTreeEntries(nodes: ChildSnapshot[]): TreeEntry[] {
 
 const humanizeGroup = (name: string) => name.replace(/[-_]+/g, " ");
 
-function renderGroup(name: string, members: ChildSnapshot[], isLast: boolean, theme: Theme, now: number, show: Set<WidgetField>, out: string[]) {
+function renderGroup(name: string, members: ChildSnapshot[], isLast: boolean, paint: Paint, now: number, show: Set<WidgetField>, out: string[]) {
 	const active = members.some((m) => m.status === "running");
-	const branch = theme.fg("borderMuted", isLast ? "└─ " : "├─ ");
+	const branch = paint("branch", isLast ? "└─ " : "├─ ");
 	const done = members.filter((m) => m.status === "done").length;
 	const title = `◈ group: ${humanizeGroup(name).toLowerCase()}`;
 	const count = `(${done}/${members.length})`;
-	const header = active ? `${title} ${theme.fg("muted", count)}` : theme.fg("dim", `${title} ${count}`);
+	const header = active ? `${title} ${paint("count", count)}` : paint.dim(`${title} ${count}`);
 	out.push(`${branch}${header}`);
 	const nextPrefix = isLast ? "   " : "│  ";
-	members.forEach((m, idx) => renderNode({ ...m, group: undefined }, `${m.id}`, nextPrefix, idx === members.length - 1, theme, now, show, out));
+	members.forEach((m, idx) => renderNode({ ...m, group: undefined }, `${m.id}`, nextPrefix, idx === members.length - 1, paint, now, show, out));
 }
 
 /** The widget above the editor: a Todos-style tree (or minimized one-line summary) of visible sub-agents. */
-export function widgetLines(children: Child[], theme: Theme, now: number, fields: WidgetField[] = DEFAULT_FIELDS, minimized = false, root?: { name?: string; cost?: number }): string[] {
+export function widgetLines(children: Child[], theme: Theme, now: number, fields: WidgetField[] = DEFAULT_FIELDS, minimized = false, root?: { name?: string; cost?: number }, colors?: WidgetColors): string[] {
 	if (!children.length) return [];
+	const paint = makePaint(theme, colors);
 	const show = new Set<WidgetField>(fields);
 	const done = children.filter((c) => c.status === "done").length;
 	const rootCost = root?.cost ?? 0;
 	const title = root?.name?.trim() ? oneLine(root.name.trim(), 48).toLowerCase() : "main agent";
-	const cost = !minimized && show.has("cost") && rootCost > 0 ? `${theme.fg("dim", " › ")}${theme.fg("syntaxString", `$${rootCost.toFixed(2)}`)}` : "";
-	const header = `${theme.fg("accent", "●")} ${title} ${theme.fg("muted", `(${done}/${children.length})`)}${cost}`;
-	if (minimized) return [`${header}${minimizedSummary(children, theme, now, show, rootCost)}`];
+	const cost = !minimized && show.has("cost") && rootCost > 0 ? `${paint("separator", " › ")}${paint("cost", `$${rootCost.toFixed(2)}`)}` : "";
+	const header = `${paint("marker", "●")} ${title} ${paint("count", `(${done}/${children.length})`)}${cost}`;
+	if (minimized) return [`${header}${minimizedSummary(children, paint, now, show, rootCost)}`];
 	const lines = [header];
 	const nodes: ChildSnapshot[] = children.map((c) => ({
 		id: c.id,
@@ -230,8 +308,8 @@ export function widgetLines(children: Child[], theme: Theme, now: number, fields
 	const entries = groupTreeEntries(nodes);
 	entries.forEach((entry, idx) => {
 		const isLast = idx === entries.length - 1;
-		if (entry.kind === "group") renderGroup(entry.name, entry.members, isLast, theme, now, show, lines);
-		else renderNode(entry.node, `${entry.node.id}`, "", isLast, theme, now, show, lines);
+		if (entry.kind === "group") renderGroup(entry.name, entry.members, isLast, paint, now, show, lines);
+		else renderNode(entry.node, `${entry.node.id}`, "", isLast, paint, now, show, lines);
 	});
 	return lines;
 }

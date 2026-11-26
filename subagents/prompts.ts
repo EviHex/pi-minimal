@@ -48,13 +48,26 @@ export function parseGuidelines(raw: unknown): Guidelines {
 const MECHANICS = `- Context: A fork (default) sees this conversation, so a brief task suffices; your model and thinking reuse its prompt cache. \`fresh: true\` starts empty and unbiased: the task must carry paths, facts and constraints. \`resume\` continues an ended sub-agent with its context (follow-ups). A lighter model or lower \`thinking\` costs less (retrieval, summaries, mechanical edits); higher \`thinking\` helps hard judgment and debugging.
 - Execution: At top level a sub-agent runs in the background: keep working or end your turn; its report wakes you as a message, and the user sees only a preview, so summarize it. Sub-agents sharing a \`group\` wake you once, when the last ends. \`wait: true\` blocks. Do not poll or sleep; if asked about a pending one, say it is running. Sub-agents share your working directory: give each files no one else edits, and do not redo delegated work.`;
 
+/** The usage line of the section; `undefined` for `off`. */
+const usageLine = (g: Guidelines) => (g === "off" ? undefined : typeof g === "string" ? LEVELS[g] : `- Usage (set by the user): ${g.custom}`);
+
 /** The `subagents` section of the system prompt, or `undefined` for `off`. Built once per session: the text must not change (prompt cache). */
 export function subagentsSection(guidelines: Guidelines, modelShortlist: string): string | undefined {
-	if (guidelines === "off") return undefined;
-	const usage = typeof guidelines === "string" ? LEVELS[guidelines] : `- Usage (set by the user): ${guidelines.custom}`;
+	const usage = usageLine(guidelines);
+	if (usage === undefined) return undefined;
 	const body = `${usage}\n${MECHANICS}`;
 	return modelShortlist ? `${body}\n\nAvailable models: ${modelShortlist}` : body;
 }
+
+/** What the settings menu shows under `guidelines`: the line the agent will see at this level. */
+export const guidelinesHelp = (g: Guidelines) =>
+	`${usageLine(g) ?? "off: no sub-agents section in the system prompt; the tools stay available."} (applies after /reload)`;
+
+/** The text the settings editor starts from: the current usage text, without its label. */
+export const usageText = (g: Guidelines) => (g === "off" ? "" : typeof g === "string" ? LEVELS[g].replace("- Usage: ", "") : g.custom);
+
+/** The `guidelines` value for text typed in the editor: its lines, or `undefined` when blank (nothing to save). */
+export const customGuidelines = (text: string | undefined) => (text?.trim() ? text.trim().split("\n") : undefined);
 
 export const TOOL_DESCRIPTION = `Start or resume a sub-agent with your tools; only its final report returns. Default: background fork, delivered later as a message.`;
 
