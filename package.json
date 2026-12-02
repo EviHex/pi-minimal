@@ -8,7 +8,8 @@
     "mention-skills",
     "nested-agent-md",
     "subagents",
-    "todo"
+    "todo",
+    "btw"
   ],
   "scripts": {
     "check": "npm run check --workspaces --if-present"

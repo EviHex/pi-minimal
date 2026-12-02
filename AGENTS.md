@@ -17,6 +17,8 @@ package (`@pi-minimal/<name>`) with its own `package.json`, `AGENTS.md` and
   tools and model, that reuse its prompt cache; `guidelines` sets how much the agent uses them.
 - `todo/` — `todo` tool and `/todo`: a declarative todo list widget above the editor,
   persisted to the session branch.
+- `btw/` — `/btw` asks a side question about the conversation; the answer is not saved and
+  the request reuses the main agent's prompt cache.
 
 ## What qualifies as a package
 

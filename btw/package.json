@@ -1,0 +1,45 @@
+{
+  "name": "@pi-minimal/btw",
+  "version": "0.1.0",
+  "description": "Minimal /btw for pi: ask a side question about the conversation without adding it to the session, reusing the prompt cache.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.7.0",
+    "@earendil-works/pi-coding-agent": ">=1.7.0",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "^1.7.0",
+    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@earendil-works/pi-tui": "^1.7.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "check": "tsc -p . && node --test test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EviHex/pi-minimal.git",
+    "directory": "btw"
+  },
+  "license": "MIT",
+  "files": [
+    "index.ts",
+    "side-question.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
