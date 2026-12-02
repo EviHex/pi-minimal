@@ -468,10 +468,18 @@ test("childPrompt supports fork, fresh, and resume modes, and spawnNote reflects
 
 test("subagentsCompletions completes spawn/minimize/settings and delegates `spawn ...` to spawnCompletions", () => {
 	const models = [{ provider: "anthropic", id: "claude-haiku-4-5", name: "Claude Haiku" }];
+	const top = subagentsCompletions("", models);
 	assert.deepEqual(
-		subagentsCompletions("", models)?.map((i) => i.label),
+		top?.map((i) => i.label),
 		["spawn", "minimize", "hide", "settings"],
 	);
+	const desc = (label: string) => {
+		const item = top?.find((i) => i.label === label);
+		return item && "description" in item ? (item.description ?? "") : "";
+	};
+	assert.match(desc("spawn"), /\/ss/);
+	assert.match(desc("minimize"), /\/sh/);
+	assert.match(desc("hide"), /\/sh/);
 	assert.deepEqual(
 		subagentsCompletions("min", models)?.map((i) => i.value),
 		["minimize"],

@@ -274,9 +274,9 @@ export function spawnCompletions(argumentText: string, models: ModelRef[]) {
 }
 
 const SUBCOMMANDS = [
-	{ name: "spawn", value: "spawn ", description: "Start a background sub-agent [--fresh] [--model] [--thinking] <task>" },
-	{ name: "minimize", value: "minimize", description: "Toggle the widget between full tree and one-line summary" },
-	{ name: "hide", value: "hide", description: "Alias for minimize: toggle the widget between full tree and one-line summary" },
+	{ name: "spawn", value: "spawn ", description: "Start a background sub-agent [--fresh] [--model] [--thinking] <task> (alias: /ss)" },
+	{ name: "minimize", value: "minimize", description: "Toggle the widget between full tree and one-line summary (alias: /sh)" },
+	{ name: "hide", value: "hide", description: "Alias for minimize: toggle the widget between full tree and one-line summary (alias: /sh)" },
 	{ name: "settings", value: "settings", description: "Change settings: guidelines, nested sub-agents, widget fields" },
 ];
 

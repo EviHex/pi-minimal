@@ -1,6 +1,6 @@
 {
   "name": "@pi-minimal/subagents",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Minimal sub-agents for pi: forks of the conversation that keep the prompt cache, with the parent's tools and model.",
   "type": "module",
   "keywords": [
