@@ -23,7 +23,7 @@ pi install ./pi-minimal/btw
 - `/btw why did you pick that approach?` — opens the panel and asks right away.
 - `/btw` — opens an empty panel ready for your question.
 - Type follow-up questions in the panel input and press `Enter`.
-- `↑` / `↓` or `PageUp` / `PageDown` scroll long answers.
+- `PageUp` / `PageDown`, `Ctrl+↑` / `Ctrl+↓`, or mouse wheel scroll long answers.
 - `Ctrl+C` or `Esc` stops a streaming answer, or closes the panel when idle.
 - The side thread has the agent's tools in its context (that keeps the cache), but it is told
   to answer from the conversation only, without tools.

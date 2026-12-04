@@ -26,11 +26,18 @@ thread using `ctx.modelRegistry.streamSimple`. Nothing is written to the session
 - No tool choice `none`: tool choice is part of the cached request. The prompt says "do not
   call tools"; any stray `toolCall` blocks are stripped before keeping a reply for follow-ups
   (`keepSideAnswer`) so the next turn is not rejected for missing `toolResult`.
-- UI: pi-tui `DynamicBorder`, `Markdown`, and `Input` inside a `ctx.ui.custom` overlay, plus
-  a small bottom-anchored viewport slice (`sliceViewport`) for scrolling (`↑`/`↓`, `PgUp`/`PgDn`).
-  `Ctrl+C` or `Esc` aborts a streaming reply first, then closes the panel when idle. A failed
-  or stopped reply keeps the text that already arrived and is not added to `threadMessages`.
-  In print and json mode (`!ctx.hasUI`) the command does nothing.
+- UI: large centered rounded-border overlay (`anchor: "center"`, `width: "88%"`,
+  `maxHeight: "85%"`, fixed height so it does not jump while streaming) using terminal default
+  background inside the border so it matches the user's theme. Reuses pi's native
+  `UserMessageComponent`, `AssistantMessageComponent` (respecting `hideThinkingBlock` and
+  streaming `thinking_delta`/`text_delta`), and multi-line `Editor` (with
+  `theme.getThinkingBorderColor(level)`). Strips OSC 133 zone markers from rendered lines.
+  `sliceViewport` keeps `followEnd` pinned to the tail until the reader scrolls up
+  (`PgUp`/`PgDn`, `Ctrl+↑`/`↓`, mouse wheel), with a right-edge scrollbar (`scrollbarThumb` /
+  `scrollbarTrack`) only on overflow. While waiting/streaming, footer shows an animated
+  spinner with elapsed seconds; pressing Enter while streaming keeps the draft and shows a
+  warning. `Ctrl+C` or `Esc` aborts a streaming reply first, then closes when idle. In print
+  and json mode (`!ctx.hasUI`) the command does nothing.
 - Known gaps: other extensions' `context` hooks are not run (a tail reminder there only changes
   the tail, the cache still hits). Provider hooks (`before_provider_request`, `_headers`),
   `transport`, retry and timeout settings are not applied either: a gateway that needs a header
@@ -42,7 +49,7 @@ thread using `ctx.modelRegistry.streamSimple`. Nothing is written to the session
 
 - `index.ts` — `/btw` command and `BtwPanel` overlay (smoke-tested in tmux TUI).
 - `side-question.ts` — pure: prompt, `settledConversation`, `sideUserMessage`, `keepSideAnswer`,
-  `answerText`, `withImagesBlocked`, `formatTranscript`, `sliceViewport`.
+  `answerText`, `withImagesBlocked`, `sliceViewport`.
 - `test.ts` — `node:test` for `side-question.ts`.
 
 ## Checks

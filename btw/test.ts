@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	answerText,
-	formatTranscript,
 	keepSideAnswer,
 	settledConversation,
 	sideUserMessage,
@@ -101,27 +100,40 @@ describe("withImagesBlocked", () => {
 	});
 });
 
-describe("formatTranscript", () => {
-	it("shows placeholder when empty", () => {
-		assert.match(formatTranscript([]), /ask a side question/);
-	});
-
-	it("renders completed turns and pending turn separated by rules", () => {
-		const out = formatTranscript([{ question: "q1", answer: "a1" }], { question: "q2", answer: "_thinking…_" });
-		assert.match(out, /\*\*> q1\*\*\n\na1\n\n---\n\n\*\*> q2\*\*\n\n_thinking…_/);
-	});
-
-	it("closes an unclosed code fence so later turns render normally", () => {
-		const out = formatTranscript([{ question: "q1", answer: "```ts\nconst x = 1" }, { question: "q2", answer: "done" }]);
-		assert.match(out, /```ts\nconst x = 1\n```\n\n---\n\n\*\*> q2\*\*/);
-	});
-});
-
 describe("sliceViewport", () => {
-	it("follows the bottom when scroll is 0 and clamps overscroll", () => {
+	it("follows the tail when followEnd is true", () => {
 		const lines = ["1", "2", "3", "4", "5"];
-		assert.deepEqual(sliceViewport(lines, 3, 0), { visible: ["3", "4", "5"], scroll: 0 });
-		assert.deepEqual(sliceViewport(lines, 3, 10), { visible: ["1", "2", "3"], scroll: 2 });
-		assert.deepEqual(sliceViewport(lines, 10, 5), { visible: lines, scroll: 0 });
+		const view = sliceViewport(lines, 3, 0, true);
+		assert.deepEqual(view.visible, ["3", "4", "5"]);
+		assert.equal(view.scrollTop, 2);
+		assert.equal(view.followEnd, true);
+		assert.equal(view.overflow, true);
+		assert.equal(view.below, 0);
+	});
+
+	it("keeps the reader anchored when scrolled up even as new lines arrive", () => {
+		const view1 = sliceViewport(["1", "2", "3", "4", "5"], 3, 1, false);
+		assert.deepEqual(view1.visible, ["2", "3", "4"]);
+		assert.equal(view1.followEnd, false);
+		assert.equal(view1.below, 1);
+
+		const view2 = sliceViewport(["1", "2", "3", "4", "5", "6", "7"], 3, view1.scrollTop, view1.followEnd);
+		assert.deepEqual(view2.visible, ["2", "3", "4"]);
+		assert.equal(view2.below, 3);
+	});
+
+	it("re-enables followEnd once the reader reaches the bottom", () => {
+		const view = sliceViewport(["1", "2", "3", "4", "5"], 3, 10, false);
+		assert.deepEqual(view.visible, ["3", "4", "5"]);
+		assert.equal(view.scrollTop, 2);
+		assert.equal(view.followEnd, true);
+	});
+
+	it("reports no overflow when all lines fit", () => {
+		const view = sliceViewport(["1", "2"], 5, 3, false);
+		assert.deepEqual(view.visible, ["1", "2"]);
+		assert.equal(view.overflow, false);
+		assert.equal(view.followEnd, true);
+		assert.equal(view.below, 0);
 	});
 });

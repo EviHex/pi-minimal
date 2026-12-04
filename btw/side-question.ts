@@ -1,10 +1,5 @@
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 
-export interface SideTurn {
-	question: string;
-	answer: string;
-}
-
 /** Tells the model this request only answers a side question; the main task goes on without it. */
 export function sideQuestionPrompt(question: string): string {
 	return [
@@ -72,32 +67,38 @@ export function withImagesBlocked(messages: Message[]): Message[] {
 	});
 }
 
-/** Close an unclosed fenced code block (e.g. after abort/error) so later turns still render as markdown. */
-function closeOpenFence(markdown: string): string {
-	let fence: string | undefined;
-	for (const line of markdown.split("\n")) {
-		const match = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-		if (!match) continue;
-		const mark = match[1];
-		if (!fence) fence = mark;
-		else if (mark[0] === fence[0] && mark.length >= fence.length && line.trim() === mark) fence = undefined;
-	}
-	return fence ? `${markdown}\n${fence}` : markdown;
+export interface ViewportSlice {
+	visible: string[];
+	scrollTop: number;
+	followEnd: boolean;
+	overflow: boolean;
+	below: number;
+	thumbStart: number;
+	thumbEnd: number;
 }
 
-/** Render the side thread turns as markdown for the panel. */
-export function formatTranscript(turns: SideTurn[], pending?: SideTurn): string {
-	const all = pending ? [...turns, pending] : turns;
-	if (!all.length) return "_ask a side question about this conversation_";
-	return all.map((turn) => `**> ${turn.question}**\n\n${closeOpenFence(turn.answer)}`).join("\n\n---\n\n");
-}
-
-/** Slice rendered lines to a viewport anchored at the bottom (`scrollFromBottom = 0` follows the tail). */
-export function sliceViewport(lines: readonly string[], maxRows: number, scrollFromBottom: number): { visible: string[]; scroll: number } {
+/**
+ * Slice rendered lines to a viewport. When `followEnd` is true, stays pinned to the tail; once the
+ * reader scrolls up, `scrollTop` stays anchored so streaming output does not shift the paragraph they
+ * are reading. Reaching the bottom again re-enables `followEnd`.
+ */
+export function sliceViewport(lines: readonly string[], maxRows: number, scrollTop: number, followEnd: boolean): ViewportSlice {
 	const rows = Math.max(1, maxRows);
-	const maxScroll = Math.max(0, lines.length - rows);
-	const scroll = Math.min(Math.max(0, scrollFromBottom), maxScroll);
-	const end = lines.length - scroll;
-	const start = Math.max(0, end - rows);
-	return { visible: lines.slice(start, end), scroll };
+	const maxTop = Math.max(0, lines.length - rows);
+	const top = followEnd ? maxTop : Math.min(Math.max(0, scrollTop), maxTop);
+	const visible = lines.slice(top, top + rows);
+	const overflow = lines.length > rows;
+	const below = Math.max(0, maxTop - top);
+	if (!overflow) return { visible, scrollTop: 0, followEnd: true, overflow: false, below: 0, thumbStart: 0, thumbEnd: 0 };
+	const thumbSize = Math.max(1, Math.round((rows / lines.length) * rows));
+	const thumbStart = maxTop > 0 ? Math.round((top / maxTop) * (rows - thumbSize)) : 0;
+	return {
+		visible,
+		scrollTop: top,
+		followEnd: followEnd || top >= maxTop,
+		overflow: true,
+		below,
+		thumbStart,
+		thumbEnd: thumbStart + thumbSize,
+	};
 }
