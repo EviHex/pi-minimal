@@ -726,10 +726,10 @@ test("outcome: a failed child keeps its last text, a model error too", () => {
 test("guidelinesHelp and guidelinesOverrideHelp show the prompt line and explain conflict precedence", () => {
 	for (const level of Object.keys(LEVELS) as (keyof typeof LEVELS)[]) assert.ok(guidelinesHelp(level).includes(LEVELS[level]), level);
 	assert.match(guidelinesHelp("off"), /no default sub-agents section/i);
-	for (const g of GUIDELINE_VALUES) assert.match(guidelinesHelp(g), /\/reload/);
+	for (const g of GUIDELINE_VALUES) assert.match(guidelinesHelp(g), /next prompt/);
 	assert.match(guidelinesHelp("default", true), /override.*conflict/i);
 	assert.match(guidelinesOverrideHelp(""), /override.*conflict/i);
-	assert.match(guidelinesOverrideHelp(""), /\/reload/);
+	assert.match(guidelinesOverrideHelp(""), /next prompt/);
 	assert.match(guidelinesOverrideHelp("Use Haiku for search."), /Use Haiku for search\./);
 });
 
@@ -797,8 +797,14 @@ test("/sa settings: usage guidelines previews prompt, guidelines override edits/
 	const file = join(dir, "settings.json");
 	writeFileSync(file, JSON.stringify({ theme: "dark" }));
 	const commands: Record<string, (args: string, ctx: unknown) => Promise<void>> = {};
-	const pi = new Proxy({}, { get: (_t, key) => (key === "registerCommand" ? (name: string, spec: { handler: never }) => (commands[name] = spec.handler) : key === "getSettings" ? () => ({}) : key === "events" ? { emit() {} } : () => {}) });
+	const handlers: Record<string, (event: unknown, ctx: unknown) => void> = {};
+	const pi = new Proxy({}, { get: (_t, key) => (key === "registerCommand" ? (name: string, spec: { handler: never }) => (commands[name] = spec.handler) : key === "on" ? (ev: string, fn: never) => (handlers[ev] = fn) : key === "getSettings" ? () => ({}) : key === "events" ? { emit() {} } : () => {}) });
 	(await import("./index.ts")).default(pi as never);
+	const liveSections = () => {
+		const sections: Record<string, string> = {};
+		handlers.before_agent_start({ systemPromptOptions: { sections } }, {});
+		return sections;
+	};
 
 	let answer: string | undefined = "Delegate tests.\nNever edit.\n";
 	const editorCalls: (string | undefined)[] = [];
@@ -819,7 +825,10 @@ test("/sa settings: usage guidelines previews prompt, guidelines override edits/
 
 	const saved = () => JSON.parse(readFileSync(file, "utf8"));
 	assert.ok(screens[0].includes(LEVELS.often.slice(0, 60)), screens[0]); // cycling default -> often showed the usage line the agent sees
-	assert.ok(screens[0].includes("/reload"));
+	assert.ok(screens[0].includes("next prompt"));
+	// no /reload: the next run's sections already follow the menu
+	assert.ok(liveSections().subagents.startsWith(LEVELS.often));
+	assert.match(liveSections().user_subagent_guidelines, /Delegate tests\.\nNever edit\./);
 	assert.equal(editorCalls[0], ""); // override editor starts from current override (initially empty)
 	assert.equal(saved()["pi-minimal"].subagents.guidelines, "often"); // preset kept alongside override
 	assert.deepEqual(saved()["pi-minimal"].subagents.guidelinesOverride, ["Delegate tests.", "Never edit."]);
@@ -842,6 +851,7 @@ test("/sa settings: usage guidelines previews prompt, guidelines override edits/
 	await commands.sa("settings", ctx);
 	assert.equal(saved()["pi-minimal"].subagents.guidelines, "often");
 	assert.equal("guidelinesOverride" in saved()["pi-minimal"].subagents, false);
+	assert.equal("user_subagent_guidelines" in liveSections(), false); // cleared: pi removes the section with a patch
 });
 
 test("/sa settings: when the settings file cannot be updated, the menu shows the old value and says so", async () => {

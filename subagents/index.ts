@@ -87,10 +87,10 @@ export default function (pi: ExtensionAPI) {
 	let agentRunning = false;
 	let reportedWorking = false;
 	let timer: NodeJS.Timeout | undefined; // ticks the widget's clocks
-	let guidelines: Guidelines = "default"; // what the settings menu shows; the prompt does not follow it until /reload
+	// The prompt follows these at the next run: pi appends a patch for a changed section, the cached prefix stays.
+	let guidelines: Guidelines = "default";
 	let guidelinesOverride = "";
-	let section: string | undefined; // frozen at session_start: a mid-session change would break the prompt cache
-	let userGuidelinesSection: string | undefined; // frozen at session_start; omitted when guidelinesOverride is empty
+	let modelShortlist = ""; // read at session_start
 	let compacting = false; // `/compact` aborts the run first: that abort must not stop the children
 	let widgetFields: WidgetField[] = [...DEFAULT_FIELDS];
 	let widgetColors = parseWidgetColors(undefined);
@@ -495,7 +495,7 @@ export default function (pi: ExtensionAPI) {
 			});
 		let selected: string | undefined;
 		while (await showMenu(selected)) {
-			const edited = await ctx.ui.editor("guidelines override (empty clears; overrides defaults in conflict; applies after /reload)", guidelinesOverride);
+			const edited = await ctx.ui.editor("guidelines override (empty clears; overrides defaults in conflict; applies at the next prompt)", guidelinesOverride);
 			if (edited !== undefined) {
 				const lines = overrideLines(edited);
 				if (save({ guidelinesOverride: lines })) guidelinesOverride = lines ? lines.join("\n") : "";
@@ -555,9 +555,7 @@ export default function (pi: ExtensionAPI) {
 		const settings = pi.getSettings() as { "pi-minimal"?: { subagents?: Record<string, unknown> } };
 		guidelines = parseGuidelines(settings["pi-minimal"]?.subagents);
 		guidelinesOverride = parseGuidelinesOverride(settings["pi-minimal"]?.subagents);
-		const modelShortlist = formatModelShortlist(availableModels(ctx), (settings as { enabledModels?: string[] }).enabledModels, ctx.model?.provider);
-		section = subagentsSection(guidelines, modelShortlist);
-		userGuidelinesSection = userSubagentGuidelinesSection(guidelinesOverride);
+		modelShortlist = formatModelShortlist(availableModels(ctx), (settings as { enabledModels?: string[] }).enabledModels, ctx.model?.provider);
 		widgetFields = parseWidgetFields(settings["pi-minimal"]?.subagents?.fields);
 		widgetColors = parseWidgetColors(settings["pi-minimal"]?.subagents);
 		finished = parseFinished(settings["pi-minimal"]?.subagents?.finished);
@@ -596,8 +594,11 @@ export default function (pi: ExtensionAPI) {
 		}
 	});
 
-	// Same text in every fork, so it does not break the prompt cache.
+	// Built from the live settings: a change made in `/sa settings` reaches the agent as one appended section patch.
+	// A section left unset is removed by the same patch (`off`, cleared override).
 	pi.on("before_agent_start", (event) => {
+		const section = subagentsSection(guidelines, modelShortlist);
+		const userGuidelinesSection = userSubagentGuidelinesSection(guidelinesOverride);
 		if (section) event.systemPromptOptions.sections.subagents = section;
 		if (userGuidelinesSection) event.systemPromptOptions.sections.user_subagent_guidelines = userGuidelinesSection;
 	});

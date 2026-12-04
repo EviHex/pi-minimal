@@ -67,12 +67,12 @@ export function userSubagentGuidelinesSection(override: string): string | undefi
 
 /** What the settings menu shows under `usage guidelines`: the line the agent will see at this level. */
 export const guidelinesHelp = (g: Guidelines, hasOverride = false) =>
-	`${g === "off" ? "off: no default sub-agents section in the system prompt; the tools stay available." : LEVELS[g]}${hasOverride ? " User guidelines override wins when in conflict." : ""} (applies after /reload)`;
+	`${g === "off" ? "off: no default sub-agents section in the system prompt; the tools stay available." : LEVELS[g]}${hasOverride ? " User guidelines override wins when in conflict." : ""} (applies at the next prompt)`;
 
 /** What the settings menu shows under `guidelines override`: conflict rule plus a preview when set. */
 export const guidelinesOverrideHelp = (override: string) => {
 	const text = override.trim();
-	const rule = "Overrides default sub-agent instructions when in conflict. Empty omits the user section from the system prompt. (applies after /reload)";
+	const rule = "Overrides default sub-agent instructions when in conflict. Empty omits the user section from the system prompt. (applies at the next prompt)";
 	return text ? `${rule} Current: ${text.replace(/\s+/g, " ").slice(0, 120)}` : rule;
 };
 

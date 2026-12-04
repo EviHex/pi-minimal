@@ -55,7 +55,7 @@ inactive. See `README.md` for users.
   (children may spawn), `guidelines` and `guidelinesOverride` (below), `finished`, `colors`
   and `colorOverrides`, written by `/sa settings` (all but `colorOverrides`) under
   `"pi-minimal"."subagents"`. Read at `session_start`; the menu also applies `finished` and
-  `colors` at once (UI only, no prompt effect).
+  `colors` at once (UI only), and `guidelines` and `guidelinesOverride` at the next run (below).
 - `finished` (`next-prompt` default, `immediately`, `never`): `visibleChildren` is the one
   place that decides what the widget shows; the `dismissed` set (filled by the `input`
   event, as before) only matters for `next-prompt`, so switching modes needs no reset.
@@ -81,12 +81,18 @@ inactive. See `README.md` for users.
   erases user rules: when non-empty, `userSubagentGuidelinesSection` emits a separate
   `user_subagent_guidelines` section stating that user guidelines override the default
   instructions when in conflict; when empty, that section is omitted completely (zero tokens).
-  Both sections are frozen at `session_start` (prompt cache); `/sa settings` writes the file
-  and never touches the live sections, so changes need `/reload`. In `/sa settings`,
+  `before_agent_start` builds both sections from the live values, so a `/sa settings` change
+  applies at the next run without `/reload`: pi diffs the sections and appends one system
+  message (`Updated system prompt section "subagents"`) at that point, so the cached prefix
+  stays and the model sees that earlier turns ran under the old guidelines. A section left
+  unset (`off`, cleared override) is removed by the same patch. `/reload` gives the same
+  patch, only later; freezing saved nothing. Only the model shortlist is read at
+  `session_start`. Edits to `settings.json` still need `/reload`. In `/sa settings`,
   `usage guidelines` previews the usage line (`guidelinesHelp`) and `guidelines override`
   closes the menu, opens `ctx.ui.editor` pre-filled with the current override, saves lines
   (blank clears `guidelinesOverride`, Esc cancels without writing), and reopens the menu.
-  Both menu descriptions state that overrides win when in conflict. A menu change is kept
+  Both menu descriptions state that overrides win when in conflict and that a change applies
+  at the next prompt. A menu change is kept
   only when the settings file took it; otherwise the value goes back and an error shows.
   The menu writes the global file; a project's own value still wins there.
 - The "use `subagent_status`, `_steer`, `_stop` only when the user asks" rule lives in those

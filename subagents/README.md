@@ -48,12 +48,12 @@ Remove other sub-agent extensions first: two tools named `subagent` conflict.
 
 Put settings in `~/.pi/agent/settings.json` (global) or `.pi/settings.json`
 (project), under `"pi-minimal"."subagents"`. Merge the keys; do not overwrite the
-file. Settings are read at session start: change them, then `/reload`.
+file. Settings are read at session start: change them, then `/reload`. Changes made in `/sa settings` apply at once (see each key).
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `guidelines` | `"off"` \| `"manual"` \| `"default"` \| `"often"` \| `"always"` | `"default"` | Usage preset for the `subagents` prompt section (below). Bad values mean `default`. Applies after `/reload`. Configurable via `/sa settings` (`usage guidelines`), which previews the usage line the agent will see. |
-| `guidelinesOverride` | string \| string[] | none | Your own sub-agent guidelines (lines joined with a newline). Only added to the system prompt (as `user_subagent_guidelines`) when non-empty; overrides default sub-agent instructions when in conflict. Applies after `/reload`. Configurable via `/sa settings` (`guidelines override`, opens an editor; empty clears it, Esc cancels). |
+| `guidelines` | `"off"` \| `"manual"` \| `"default"` \| `"often"` \| `"always"` | `"default"` | Usage preset for the `subagents` prompt section (below). Bad values mean `default`. Set in `/sa settings`: applies at your next prompt; edited in the file: after `/reload`. Configurable via `/sa settings` (`usage guidelines`), which previews the usage line the agent will see. |
+| `guidelinesOverride` | string \| string[] | none | Your own sub-agent guidelines (lines joined with a newline). Only added to the system prompt (as `user_subagent_guidelines`) when non-empty; overrides default sub-agent instructions when in conflict. Set in `/sa settings`: applies at your next prompt; edited in the file: after `/reload`. Configurable via `/sa settings` (`guidelines override`, opens an editor; empty clears it, Esc cancels). |
 | `fields` | string[] | `["model", "activity", "tools", "elapsed"]` | Widget columns to display. Valid values: `id`, `context`, `model`, `thinking`, `activity`, `tools`, `tokens`, `cost`, `elapsed`, `group`, `summary`. Read at session start. Configurable via `/sa settings`. |
 | `allowNested` | boolean | `true` | Allow sub-agents to spawn nested sub-agents. Enforced both programmatically and in the child task prompt without affecting the prompt cache. Read at session start. Configurable via `/sa settings`. |
 | `finished` | `"next-prompt"` \| `"immediately"` \| `"never"` | `"next-prompt"` | When a finished sub-agent leaves the widget: when you send your next prompt, as soon as it ends, or never (it stays for the session). Running ones always show. Takes effect at once. Configurable via `/sa settings`. With `immediately`, finished nested sub-agents leave too (a branch with a running one stays). With `never`, finished rows also survive `/reload`. |
