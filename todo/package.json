@@ -1,6 +1,6 @@
 {
   "name": "@pi-minimal/todo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Minimal declarative todo list for pi: a widget above the editor, persisted to the session branch.",
   "type": "module",
   "keywords": [

@@ -111,15 +111,33 @@ export default function (pi: ExtensionAPI) {
 			const onOff = (on: boolean) => (on ? "on" : "off");
 			const list = new SettingsList(
 				[
-					{ id: "defaultMinimized", label: "start minimized", currentValue: onOff(settings.defaultMinimized), values: ["off", "on"] },
-					{ id: "hideCompletedOnNextTurn", label: "hide when all done", currentValue: onOff(settings.hideCompletedOnNextTurn), values: ["on", "off"] },
-					{ id: "reminderInterval", label: "update reminder", currentValue: settings.reminderInterval ? String(settings.reminderInterval) : "off", values: ["off", "5", "8", "12"] },
+					{
+						id: "defaultMinimized",
+						label: "start minimized",
+						currentValue: onOff(settings.defaultMinimized),
+						values: ["off", "on"],
+						description: "Start new sessions with the one-line widget instead of the full tree.",
+					},
+					{
+						id: "hideCompletedOnNextTurn",
+						label: "hide when all done",
+						currentValue: onOff(settings.hideCompletedOnNextTurn),
+						values: ["on", "off"],
+						description: "Hide the widget when all items are done and a new turn starts.",
+					},
+					{
+						id: "reminderInterval",
+						label: "update reminder",
+						currentValue: settings.reminderInterval ? String(settings.reminderInterval) : "off",
+						values: ["off", "5", "8", "12"],
+						description: "Tool calls without a todo update before reminding the agent while items remain unfinished; off disables reminders.",
+					},
 					{
 						id: "guidelines",
 						label: "guidelines",
 						currentValue: typeof settings.guidelines === "string" ? settings.guidelines : "custom",
 						values: ["default", "always", "off"],
-						description: "Prompt text for the todo tool. Applies after /reload. Replaces a custom list from settings.json.",
+						description: "Prompt text for the todo tool (default: 3+ steps, always: every tool task, off: none). Applies after /reload. Replaces a custom list from settings.json.",
 					},
 				],
 				5,

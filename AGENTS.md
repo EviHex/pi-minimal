@@ -63,7 +63,9 @@ warning) or bump the major version and document the migration in the `README.md`
 - Settings live in `settings.json` under `"pi-minimal"."<name>"`. An extension
   writes settings only when the user explicitly saves in its settings command, and only
   merges its own keys. Opening a menu or starting pi never rewrites the file. Mutable user
-  state goes to a separate file or a session entry.
+  state goes to a separate file or a session entry. Every item in a settings menu
+  (`SettingsList`) must include a `description` explaining what it does (and whether a
+  change needs `/reload`).
 - No default keyboard shortcut may silently override a pi built-in; document
   conflicts in the extension's `AGENTS.md`.
 - Consistent look: fixed UI words are lowercase; reuse the other packages' widget style (see
