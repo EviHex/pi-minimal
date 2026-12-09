@@ -2,24 +2,47 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { enabledMcpServers, evaluateRules, type RuleContext } from "./evaluate.ts";
-import { DefaultPackageManager, SettingsManager, getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { DefaultPackageManager, SettingsManager, getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 // Identity of an extension. Auto-discovered ones all have the source "auto", so use their path.
 const extensionId = (source: string, path: string) => (source === "auto" ? path : source);
+const toModel = (model?: { id: string; provider: string }): RuleContext["model"] => (model ? { id: model.id, provider: model.provider } : undefined);
 
 export default function (pi: ExtensionAPI) {
 	const agentDir = getAgentDir();
 	const promptsDir = join(agentDir, "dynamic-prompt");
 	const rulesFile = join(promptsDir, "rules.ts");
-	// System prompt sections of the matching rules: section name -> prompt text.
+	// Session state, reset on every session_start (new, resume, fork, reload).
+	let loadedRules: unknown = [];
+	let baseContext: Omit<RuleContext, "model"> | undefined;
 	let matchedSections: Record<string, string> = {};
+	let reportedErrors = new Set<string>();
+	let fileCache = new Map<string, string>();
+	let currentModel: RuleContext["model"];
 	// Always on, so the agent can find and edit the rules. Not "dynamic_prompt_*": that would clash with a rule name.
 	const readme = join(dirname(fileURLToPath(import.meta.url)), "README.md");
 	const intro = `dynamic_prompt_* sections are conditional prompts from ${rulesFile}. To edit them, read ${readme} first.`;
 
-	// cwd and the loaded extensions change only with a new session or /reload, so evaluate the rules once here.
+	const applyModel = (model: RuleContext["model"], ctx: ExtensionContext) => {
+		currentModel = model;
+		if (!baseContext) return;
+		const result = evaluateRules(loadedRules, { ...baseContext, model }, promptsDir, fileCache);
+		matchedSections = result.sections;
+		for (const error of result.errors) {
+			if (reportedErrors.has(error)) continue;
+			reportedErrors.add(error);
+			ctx.ui.notify(`dynamic-prompt: ${error}`, "error");
+		}
+	};
+
+	// Static context is read once at session_start; model changes re-evaluate cached rules on model_select.
 	pi.on("session_start", async (_event, ctx) => {
+		loadedRules = [];
+		baseContext = undefined;
 		matchedSections = {};
+		reportedErrors = new Set();
+		fileCache = new Map();
+		currentModel = undefined;
 		if (!existsSync(rulesFile)) return;
 
 		// Extensions enabled in the pi config (same logic as `pi config`), including hook-only ones.
@@ -34,24 +57,31 @@ export default function (pi: ExtensionAPI) {
 		}
 		// Extensions that registered a tool or command. This also covers `-e <path>`, which the config does not list.
 		const registeredIds = [...pi.getAllTools(), ...pi.getCommands()].map(({ sourceInfo }) => extensionId(sourceInfo.source, sourceInfo.path));
-		const context: RuleContext = {
+		const nextBaseContext: Omit<RuleContext, "model"> = {
 			cwd: ctx.cwd,
 			extensions: [...new Set([...enabledIds, ...registeredIds])],
-			mcpServers: enabledMcpServers(agentDir, ctx.cwd, ctx.isProjectTrusted()),
+			mcpServers: enabledMcpServers(agentDir, ctx.cwd, ctx.isProjectTrusted(), pi.getMcpServers()),
+			// shortcut: session_start snapshot only (excludes async MCP tools); re-evaluating on tool changes would break prompt cache.
+			tools: pi.getAllTools().filter((t) => t.exposure !== "hidden").map((t) => t.name),
+			hasUI: ctx.hasUI,
 		};
 
-		let rules: unknown;
 		try {
 			// The query string skips the module cache, so edits to rules.ts are picked up.
-			rules = (await import(`${pathToFileURL(rulesFile).href}?t=${Date.now()}`)).default;
+			loadedRules = (await import(`${pathToFileURL(rulesFile).href}?t=${Date.now()}`)).default;
 		} catch (error) {
 			ctx.ui.notify(`dynamic-prompt: ${rulesFile}: ${(error as Error).message}`, "error");
 			return;
 		}
 
-		const result = evaluateRules(rules, context, promptsDir);
-		matchedSections = result.sections;
-		for (const error of result.errors) ctx.ui.notify(`dynamic-prompt: ${error}`, "error");
+		baseContext = nextBaseContext;
+		applyModel(toModel(ctx.model), ctx);
+	});
+
+	pi.on("model_select", (event, ctx) => {
+		const next = toModel(event.model);
+		if (next?.provider === currentModel?.provider && next?.id === currentModel?.id) return;
+		applyModel(next, ctx);
 	});
 
 	// Add the cached sections to the system prompt of every run.

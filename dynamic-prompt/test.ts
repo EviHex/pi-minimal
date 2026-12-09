@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { enabledMcpServers, evaluateRules, type RuleContext } from "./evaluate.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "dp-"));
-const ctx: RuleContext = { cwd: "/x", extensions: [], mcpServers: [] };
+const ctx: RuleContext = { cwd: "/x", extensions: [], mcpServers: [], tools: [], hasUI: true };
 
 test("mcp: user servers, enabled:false dropped, missing or invalid file ignored", () => {
 	const dir = tmp();
@@ -25,6 +25,17 @@ test("mcp: project file overrides user entry only when trusted", () => {
 	writeFileSync(join(proj, ".pi", "mcp.json"), JSON.stringify({ mcpServers: { a: { enabled: false }, b: { enabled: true }, c: {} } }));
 	assert.deepEqual(enabledMcpServers(agent, proj, true), ["b", "c"]);
 	assert.deepEqual(enabledMcpServers(agent, proj, false), ["a"]);
+});
+
+test("mcp: registered servers are included and overridden by mcp.json", () => {
+	const agent = tmp();
+	writeFileSync(join(agent, "mcp.json"), JSON.stringify({ mcpServers: { dynOff: { enabled: false }, fromFile: {} } }));
+	const registered = [
+		{ name: "dynOn", config: {} },
+		{ name: "dynDisabled", config: { enabled: false } },
+		{ name: "dynOff", config: { enabled: true } },
+	];
+	assert.deepEqual(enabledMcpServers(agent, agent, false, registered), ["dynOn", "fromFile"]);
 });
 
 test("rules: matching inline and file rules become sections; non-matching skipped", () => {
@@ -66,4 +77,26 @@ test("rules: empty text is skipped; non-array export is an error", () => {
 	const r = evaluateRules([{ file: "e.md", when: () => true }, { name: "e2", text: "  ", when: () => true }], ctx, dir);
 	assert.deepEqual(r, { sections: {}, errors: [] });
 	assert.deepEqual(evaluateRules({ a: 1 }, ctx, dir).errors, ["default export must be an array"]);
+});
+
+test("rules: context exposes tools, hasUI and model", () => {
+	const rules = [
+		{ name: "tool", text: "use grep", when: (c: RuleContext) => c.tools.includes("grep") },
+		{ name: "ui", text: "interactive", when: (c: RuleContext) => c.hasUI },
+		{ name: "claude", text: "claude tip", when: (c: RuleContext) => c.model?.provider === "anthropic" && c.model.id.includes("claude") },
+	];
+	const c1: RuleContext = { ...ctx, tools: ["grep", "read"], hasUI: false, model: { provider: "anthropic", id: "claude-opus-5" } };
+	assert.deepEqual(evaluateRules(rules, c1, tmp()).sections, { dynamic_prompt_tool: "use grep", dynamic_prompt_claude: "claude tip" });
+	const c2: RuleContext = { ...c1, model: { provider: "openai", id: "gpt-6" } };
+	assert.deepEqual(evaluateRules(rules, c2, tmp()).sections, { dynamic_prompt_tool: "use grep" });
+});
+
+test("rules: fileCache avoids re-reading prompt files across evaluations", () => {
+	const dir = tmp();
+	writeFileSync(join(dir, "cached.md"), "v1");
+	const cache = new Map<string, string>();
+	const rules = [{ file: "cached.md", when: () => true }];
+	assert.deepEqual(evaluateRules(rules, ctx, dir, cache).sections, { dynamic_prompt_cached: "v1" });
+	writeFileSync(join(dir, "cached.md"), "v2");
+	assert.deepEqual(evaluateRules(rules, ctx, dir, cache).sections, { dynamic_prompt_cached: "v1" });
 });
