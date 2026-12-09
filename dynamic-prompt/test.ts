@@ -6,7 +6,11 @@ import { test } from "node:test";
 import { enabledMcpServers, evaluateRules, type RuleContext } from "./evaluate.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "dp-"));
-const ctx: RuleContext = { cwd: "/x", extensions: [], mcpServers: [], tools: [], hasUI: true };
+const ctx: RuleContext = {
+	session: { cwd: "/x", mode: "tui", hasUI: true, projectTrusted: true },
+	agent: { extensions: [], mcpServers: [], tools: [], skills: [], slashCommands: [] },
+	system: { platform: "linux", hostname: "dev", env: {} },
+};
 
 test("mcp: user servers, enabled:false dropped, missing or invalid file ignored", () => {
 	const dir = tmp();
@@ -79,16 +83,41 @@ test("rules: empty text is skipped; non-array export is an error", () => {
 	assert.deepEqual(evaluateRules({ a: 1 }, ctx, dir).errors, ["default export must be an array"]);
 });
 
-test("rules: context exposes tools, hasUI and model", () => {
+test("rules: context exposes session, agent, model and system buckets", () => {
 	const rules = [
-		{ name: "tool", text: "use grep", when: (c: RuleContext) => c.tools.includes("grep") },
-		{ name: "ui", text: "interactive", when: (c: RuleContext) => c.hasUI },
-		{ name: "claude", text: "claude tip", when: (c: RuleContext) => c.model?.provider === "anthropic" && c.model.id.includes("claude") },
+		{ name: "cwd", text: "in work", when: (c: RuleContext) => c.session.cwd === "/work" && c.session.mode === "tui" && c.session.projectTrusted },
+		{ name: "tool", text: "use grep", when: (c: RuleContext) => c.agent.tools.includes("grep") && c.agent.skills.includes("jj") && c.agent.slashCommands.includes("plan") },
+		{ name: "ui", text: "interactive", when: (c: RuleContext) => c.session.hasUI },
+		{
+			name: "claude",
+			text: "claude tip",
+			when: (c: RuleContext) =>
+				c.model?.provider === "anthropic" &&
+				c.model.id.includes("claude") &&
+				c.model.reasoning &&
+				c.model.contextWindow >= 200_000 &&
+				c.model.thinkingLevel === "high",
+		},
+		{ name: "sys", text: "mac studio", when: (c: RuleContext) => c.system.platform === "darwin" && c.system.hostname === "mac" && Boolean(c.system.env.STUDIO) },
 	];
-	const c1: RuleContext = { ...ctx, tools: ["grep", "read"], hasUI: false, model: { provider: "anthropic", id: "claude-opus-5" } };
-	assert.deepEqual(evaluateRules(rules, c1, tmp()).sections, { dynamic_prompt_tool: "use grep", dynamic_prompt_claude: "claude tip" });
-	const c2: RuleContext = { ...c1, model: { provider: "openai", id: "gpt-6" } };
-	assert.deepEqual(evaluateRules(rules, c2, tmp()).sections, { dynamic_prompt_tool: "use grep" });
+	const c1: RuleContext = {
+		session: { cwd: "/work", mode: "tui", hasUI: false, projectTrusted: true },
+		agent: { extensions: [], mcpServers: [], tools: ["grep", "read"], skills: ["jj"], slashCommands: ["plan"] },
+		model: { provider: "anthropic", id: "claude-opus-5", reasoning: true, contextWindow: 1_000_000, thinkingLevel: "high" },
+		system: { platform: "darwin", hostname: "mac", env: { STUDIO: "1" } },
+	};
+	assert.deepEqual(evaluateRules(rules, c1, tmp()).sections, {
+		dynamic_prompt_cwd: "in work",
+		dynamic_prompt_tool: "use grep",
+		dynamic_prompt_claude: "claude tip",
+		dynamic_prompt_sys: "mac studio",
+	});
+	const c2: RuleContext = { ...c1, model: { ...c1.model!, thinkingLevel: "off" } };
+	assert.deepEqual(evaluateRules(rules, c2, tmp()).sections, {
+		dynamic_prompt_cwd: "in work",
+		dynamic_prompt_tool: "use grep",
+		dynamic_prompt_sys: "mac studio",
+	});
 });
 
 test("rules: fileCache avoids re-reading prompt files across evaluations", () => {

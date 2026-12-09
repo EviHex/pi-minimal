@@ -1,14 +1,37 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+export type SessionMode = "tui" | "rpc" | "json" | "print";
+export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
 // What a rule's `when` receives.
 export type RuleContext = {
-	cwd: string;
-	extensions: string[];
-	mcpServers: string[];
-	tools: string[];
-	hasUI: boolean;
-	model?: { id: string; provider: string };
+	readonly session: {
+		readonly cwd: string;
+		readonly mode: SessionMode;
+		readonly hasUI: boolean;
+		readonly projectTrusted: boolean;
+	};
+	readonly agent: {
+		readonly extensions: readonly string[];
+		readonly mcpServers: readonly string[];
+		readonly tools: readonly string[];
+		readonly skills: readonly string[];
+		readonly slashCommands: readonly string[];
+	};
+	readonly model?: {
+		readonly id: string;
+		readonly provider: string;
+		readonly reasoning: boolean;
+		readonly contextWindow: number;
+		/** Effective thinking level for the active model (clamped). */
+		readonly thinkingLevel: ThinkingLevel;
+	};
+	readonly system: {
+		readonly platform: NodeJS.Platform;
+		readonly hostname: string;
+		readonly env: Readonly<NodeJS.ProcessEnv>;
+	};
 };
 // One entry of the array that rules.ts exports. The prompt is a markdown file or an inline text.
 export type Rule = { when: (context: RuleContext) => boolean } & ({ file: string } | { name: string; text: string });

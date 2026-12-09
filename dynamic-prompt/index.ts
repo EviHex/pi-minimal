@@ -1,12 +1,21 @@
 import { existsSync } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { enabledMcpServers, evaluateRules, type RuleContext } from "./evaluate.ts";
+import { enabledMcpServers, evaluateRules, type RuleContext, type ThinkingLevel } from "./evaluate.ts";
 import { DefaultPackageManager, SettingsManager, getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 // Identity of an extension. Auto-discovered ones all have the source "auto", so use their path.
 const extensionId = (source: string, path: string) => (source === "auto" ? path : source);
-const toModel = (model?: { id: string; provider: string }): RuleContext["model"] => (model ? { id: model.id, provider: model.provider } : undefined);
+const toModel = (
+	model: { id: string; provider: string; reasoning: boolean; contextWindow: number } | undefined,
+	thinkingLevel: ThinkingLevel,
+): RuleContext["model"] =>
+	model
+		? { id: model.id, provider: model.provider, reasoning: model.reasoning, contextWindow: model.contextWindow, thinkingLevel }
+		: undefined;
+const sameModel = (a: RuleContext["model"], b: RuleContext["model"]) =>
+	a?.provider === b?.provider && a?.id === b?.id && a?.thinkingLevel === b?.thinkingLevel;
 
 export default function (pi: ExtensionAPI) {
 	const agentDir = getAgentDir();
@@ -35,7 +44,7 @@ export default function (pi: ExtensionAPI) {
 		}
 	};
 
-	// Static context is read once at session_start; model changes re-evaluate cached rules on model_select.
+	// Static context is read once at session_start; model and thinking level changes re-evaluate cached rules.
 	pi.on("session_start", async (_event, ctx) => {
 		loadedRules = [];
 		baseContext = undefined;
@@ -53,17 +62,32 @@ export default function (pi: ExtensionAPI) {
 			enabledIds = extensions.filter((ext) => ext.enabled).map((ext) => extensionId(ext.metadata.source, ext.path));
 		} catch (error) {
 			// Rules on cwd and on registered extensions still work.
-			ctx.ui.notify(`dynamic-prompt: cannot read the pi config, c.extensions is incomplete: ${(error as Error).message}`, "error");
+			ctx.ui.notify(`dynamic-prompt: cannot read the pi config, c.agent.extensions is incomplete: ${(error as Error).message}`, "error");
 		}
+		const allTools = pi.getAllTools();
+		const allCommands = pi.getCommands();
 		// Extensions that registered a tool or command. This also covers `-e <path>`, which the config does not list.
-		const registeredIds = [...pi.getAllTools(), ...pi.getCommands()].map(({ sourceInfo }) => extensionId(sourceInfo.source, sourceInfo.path));
+		const registeredIds = [...allTools, ...allCommands].map(({ sourceInfo }) => extensionId(sourceInfo.source, sourceInfo.path));
 		const nextBaseContext: Omit<RuleContext, "model"> = {
-			cwd: ctx.cwd,
-			extensions: [...new Set([...enabledIds, ...registeredIds])],
-			mcpServers: enabledMcpServers(agentDir, ctx.cwd, ctx.isProjectTrusted(), pi.getMcpServers()),
-			// shortcut: session_start snapshot only (excludes async MCP tools); re-evaluating on tool changes would break prompt cache.
-			tools: pi.getAllTools().filter((t) => t.exposure !== "hidden").map((t) => t.name),
-			hasUI: ctx.hasUI,
+			session: {
+				cwd: ctx.cwd,
+				mode: ctx.mode,
+				hasUI: ctx.hasUI,
+				projectTrusted: ctx.isProjectTrusted(),
+			},
+			agent: {
+				extensions: [...new Set([...enabledIds, ...registeredIds])],
+				mcpServers: enabledMcpServers(agentDir, ctx.cwd, ctx.isProjectTrusted(), pi.getMcpServers()),
+				// shortcut: session_start snapshot only (excludes async MCP tools); re-evaluating on tool changes would break prompt cache.
+				tools: allTools.filter((t) => t.exposure !== "hidden").map((t) => t.name),
+				skills: allCommands.filter((cmd) => cmd.source === "skill").map((cmd) => cmd.name.replace(/^skill:/, "")),
+				slashCommands: allCommands.filter((cmd) => cmd.source !== "skill").map((cmd) => cmd.name),
+			},
+			system: {
+				platform: process.platform,
+				hostname: hostname(),
+				env: process.env,
+			},
 		};
 
 		try {
@@ -75,12 +99,18 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		baseContext = nextBaseContext;
-		applyModel(toModel(ctx.model), ctx);
+		applyModel(toModel(ctx.model, pi.getThinkingLevel()), ctx);
 	});
 
 	pi.on("model_select", (event, ctx) => {
-		const next = toModel(event.model);
-		if (next?.provider === currentModel?.provider && next?.id === currentModel?.id) return;
+		const next = toModel(event.model, pi.getThinkingLevel());
+		if (sameModel(next, currentModel)) return;
+		applyModel(next, ctx);
+	});
+
+	pi.on("thinking_level_select", (event, ctx) => {
+		const next = toModel(ctx.model, event.level);
+		if (sameModel(next, currentModel)) return;
 		applyModel(next, ctx);
 	});
 

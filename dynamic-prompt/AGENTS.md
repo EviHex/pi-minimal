@@ -7,31 +7,39 @@ system prompt (section `dynamic_prompt_<file name or name>`). See `README.md` fo
 
 ## Scope
 
-- `c` has `cwd`, `extensions`, `mcpServers`, `tools`, `hasUI`, and optional `model`
-  (`{ id, provider }`). No helpers: rules use plain TS (regex, `startsWith`, `&&`).
-- `c.extensions`: ids (`source`, or the path when the source is `auto`) of the
-  extensions enabled in the resolved pi config (`DefaultPackageManager.resolve()`,
+- `c` is a read-only four-bucket object: `session` (`cwd`, `mode`, `hasUI`,
+  `projectTrusted`), `agent` (`extensions`, `mcpServers`, `tools`, `skills`,
+  `slashCommands`), optional `model` (`id`, `provider`, `reasoning`,
+  `contextWindow`, `thinkingLevel`), and `system` (`platform`, `hostname`, `env`).
+  No helpers: rules use plain TS (regex, `startsWith`, `&&`).
+- `c.agent.extensions`: ids (`source`, or the path when the source is `auto`) of
+  the extensions enabled in the resolved pi config (`DefaultPackageManager.resolve()`,
   same logic as `pi config`; covers hook-only extensions), plus the ones that
   registered a tool or command (`sourceInfo`; covers `-e <path>`).
-- `c.mcpServers`: names of servers registered by extensions (`pi.getMcpServers()`)
+- `c.agent.mcpServers`: names of servers registered by extensions (`pi.getMcpServers()`)
   merged with `mcp.json` (user file, plus the project file when `ctx.isProjectTrusted()`),
   keeping entries that are not `enabled: false`. Read from config/registry because
   MCP tools are not registered yet at `session_start`.
-- `c.tools`: non-hidden tool names from `pi.getAllTools()` at `session_start`
+- `c.agent.tools`: non-hidden tool names from `pi.getAllTools()` at `session_start`
   (includes `direct`, `model-only`, `codemode`, `deferred`; excludes `hidden`).
   Intentionally a `session_start` snapshot so async MCP connections never mutate
   system prompt sections mid-session and break prompt cache.
-- `c.hasUI`: `ctx.hasUI` (`true` in TUI and RPC modes, `false` in print/json).
-- `c.model`: `{ id, provider }` from `ctx.model` (or `undefined`). Object shape
-  prevents half-present model/provider states and avoids leaking internal `Model` fields.
+- `c.agent.skills` / `c.agent.slashCommands`: split from `pi.getCommands()` by
+  `source === "skill"` (stripping the `skill:` prefix) vs everything else.
+- `c.model`: `{ id, provider, reasoning, contextWindow, thinkingLevel }` from
+  `ctx.model` and `pi.getThinkingLevel()` (or `undefined`). Object shape prevents
+  half-present model states and avoids leaking internal `Model` fields.
+- `c.system`: `{ platform, hostname, env }` (`process.platform`, `os.hostname()`,
+  `process.env`) so rules need no `node:os` import and do not expose `process` methods.
 - Not handled: `--no-extensions`; extensions that are enabled but failed to load;
   `-e` extensions that register their tools only after `session_start` started;
-  async MCP tools in `c.tools` (use `c.mcpServers`).
+  async MCP tools in `c.agent.tools` (use `c.agent.mcpServers`).
 - Rules are loaded at `session_start` (all session state is reset first so `/new`,
   `/resume`, `/fork`, `/reload` cannot leak stale rules), and re-evaluated on
-  `model_select` when `model` changes. Prompt file contents are cached per session
-  (no repeated disk I/O or mid-session file drift), and rule errors are deduplicated
-  per session. `before_agent_start` only copies the cached sections.
+  `model_select` and `thinking_level_select` when model or thinking level changes.
+  Prompt file contents are cached per session (no repeated disk I/O or mid-session
+  file drift), and rule errors are deduplicated per session. `before_agent_start`
+  only copies the cached sections.
 - `rules.ts` is loaded with `import()`, which pi's jiti rewrites (so full TS works).
   The `?t=` query skips jiti's cache, which pi reuses on `/new` and `/resume`.
 - One always-on section `dynamic-prompt` (hyphen, so no rule name can clash) tells
