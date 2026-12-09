@@ -1,11 +1,16 @@
 {
   "name": "@pi-minimal/dynamic-prompt",
   "version": "0.4.0",
-  "description": "Minimal dynamic prompt for pi: a prompt file is added to the system prompt only when its rule matches.",
+  "description": "Conditional system prompts for pi. Write rules in TypeScript on cwd, model, thinking level, tools, MCP servers, skills or env, and only the instructions that apply reach the agent. Leaner AGENTS.md, smaller prompts.",
   "type": "module",
   "keywords": [
     "pi-package",
-    "pi-extension"
+    "pi-extension",
+    "system-prompt",
+    "prompt",
+    "rules",
+    "agents-md",
+    "context"
   ],
   "pi": {
     "extensions": [

@@ -1,11 +1,14 @@
 {
   "name": "@pi-minimal/btw",
   "version": "0.1.0",
-  "description": "Minimal /btw for pi: ask a side question about the conversation without adding it to the session, reusing the prompt cache.",
+  "description": "Ask side questions while the agent keeps working. /btw opens a panel that reuses the prompt cache, so follow-ups are cheap, and nothing is saved to the session.",
   "type": "module",
   "keywords": [
     "pi-package",
-    "pi-extension"
+    "pi-extension",
+    "btw",
+    "side-question",
+    "prompt-cache"
   ],
   "pi": {
     "extensions": [

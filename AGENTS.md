@@ -41,6 +41,13 @@ A package is published when its `package.json` has all of this (copy from `menti
 - `publishConfig: { "access": "public" }`. Scoped packages are private without it.
 - `repository` with `url: "git+https://github.com/EviHex/pi-minimal.git"` and `directory`.
 - `peerDependencies` on pi packages, with `*` or a minimum version.
+- A `description` written for the [pi package catalog](https://pi.dev/packages), whose list card
+  shows only the name and this text (about 250 characters). Lead with what the user gets, not
+  with "Minimal X for pi"; name the command or tool and one concrete benefit; keep it under 250
+  characters and true. Add search `keywords` beside `pi-package` and `pi-extension`.
+- The README opens with a short paragraph and an example (a text widget, a before/after): the
+  catalog detail page renders the README. Add `pi.image` or `pi.video` (an absolute URL) for a
+  gallery preview when a screenshot or recording exists.
 - A `README.md` with `## Install` and `## Settings`. Until the first publish, `## Install`
   says "Not on npm yet" and shows the clone command. Update the table in the root
   `README.md` at the same time.

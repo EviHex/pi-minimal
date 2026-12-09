@@ -1,11 +1,16 @@
 {
   "name": "@pi-minimal/subagents",
   "version": "0.1.1",
-  "description": "Minimal sub-agents for pi: forks of the conversation that keep the prompt cache, with the parent's tools and model.",
+  "description": "Sub-agents that fork the conversation and reuse its prompt cache: same context, tools and model, and you pay only for the new task. Run them in parallel in the background; /sa shows what they do.",
   "type": "module",
   "keywords": [
     "pi-package",
-    "pi-extension"
+    "pi-extension",
+    "subagents",
+    "sub-agents",
+    "delegation",
+    "parallel",
+    "prompt-cache"
   ],
   "pi": {
     "extensions": [

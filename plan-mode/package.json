@@ -1,10 +1,13 @@
 {
   "name": "@pi-minimal/plan-mode",
   "version": "1.0.2",
-  "description": "Minimal plan mode for pi: /plan toggles a read-only instruction in the system prompt.",
+  "description": "/plan toggles a read-only plan mode: the agent explores and proposes a plan before it changes anything. One command, one short prompt, no tool blocking.",
   "keywords": [
     "pi-package",
-    "pi-extension"
+    "pi-extension",
+    "plan",
+    "plan-mode",
+    "read-only"
   ],
   "pi": {
     "extensions": [

@@ -1,11 +1,15 @@
 {
   "name": "@pi-minimal/nested-agent-md",
   "version": "0.1.0",
-  "description": "Minimal nested context for pi: AGENTS.md and CLAUDE.md files of a subdirectory reach the agent the first time it touches that directory.",
+  "description": "Monorepo-friendly AGENTS.md and CLAUDE.md: instruction files in subdirectories reach the agent the first time it touches that folder. Zero upfront context cost.",
   "type": "module",
   "keywords": [
     "pi-package",
-    "pi-extension"
+    "pi-extension",
+    "agents-md",
+    "claude-md",
+    "monorepo",
+    "context"
   ],
   "pi": {
     "extensions": [

@@ -1,11 +1,15 @@
 {
   "name": "@pi-minimal/todo",
   "version": "0.2.0",
-  "description": "Minimal declarative todo list for pi: a widget above the editor, persisted to the session branch.",
+  "description": "A live todo list the agent keeps up to date: a compact widget above the editor that survives /reload, compaction and branch navigation. The agent sends the full list each time, so it never drifts.",
   "type": "module",
   "keywords": [
     "pi-package",
-    "pi-extension"
+    "pi-extension",
+    "todo",
+    "tasks",
+    "widget",
+    "planning"
   ],
   "pi": {
     "extensions": [

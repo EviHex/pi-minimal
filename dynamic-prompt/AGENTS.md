@@ -45,8 +45,10 @@ system prompt (section `dynamic_prompt_<file name or name>`). See `README.md` fo
 - One always-on section `dynamic-prompt` (hyphen, so no rule name can clash) tells
   the agent where `rules.ts` and this `README.md` are. About 30 tokens; keep it short.
 - Static prompt: the `dynamic-prompt` section, about 30 tokens. Matching rules add their own text.
-- Smoke test: `index.ts` wiring (session_start, notifications, `/reload`) was NOT run in a live pi
-  after the split into `evaluate.ts`; only the pure module is tested.
+- Smoke test (0.4.0, pi 1.8.0): a probe extension read `ctx.getSystemPrompt()` in print, json and
+  rpc modes; rule sections, `mode`/`hasUI`, and `set_model`/`set_thinking_level` re-evaluation
+  worked with no notifications. Not tested: interactive TUI, `/reload`, and whether Studio's
+  `dd-studio` server appears in `pi.getMcpServers()` (it did not in a run without Studio).
 - A rule with empty text is skipped; a duplicate section key is notified (last wins).
 - No write anywhere. No settings, no commands.
 - Risk: `DefaultPackageManager` is a public SDK export, but not an extension API.
