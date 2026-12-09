@@ -17,8 +17,8 @@ Others are still in development or being tested, and could be published or delet
 | [`plan-mode`](./plan-mode)                 | `/plan` toggles a read-only instruction in the system prompt.                   | `pi install npm:@pi-minimal/plan-mode`      |
 | [`mention-skills`](./mention-skills)       | `$` autocompletes skills and prompt templates. The agent gets their file paths. | `pi install npm:@pi-minimal/mention-skills` |
 | [`polyglot`](./polyglot)                   | `/lang` selects a saved language reminder.                                      | From source (not yet published)             |
-| [`dynamic-prompt`](./dynamic-prompt)       | Adds a prompt file to the system prompt only when its rule matches.             | From source (not yet published)             |
-| [`nested-agent-md`](./nested-agent-md)     | Subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.           | From source (not yet published)             |
+| [`dynamic-prompt`](./dynamic-prompt)       | Adds a prompt file to the system prompt only when its rule matches.             | `pi install npm:@pi-minimal/dynamic-prompt` |
+| [`nested-agent-md`](./nested-agent-md)     | Subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.           | `pi install npm:@pi-minimal/nested-agent-md` |
 | [`subagents`](./subagents)                 | Sub-agents that fork the conversation and reuse its prompt cache.               | From source (not yet published)             |
 | [`todo`](./todo)                           | `todo` tool and `/todo`: a todo list widget the agent keeps up to date.         | From source (not yet published)             |
 | [`btw`](./btw)                             | `/btw` asks a side question that reuses the prompt cache and is not saved.      | From source (not yet published)             |

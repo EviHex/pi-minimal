@@ -6,11 +6,8 @@ a given directory. Your `AGENTS.md` never holds instructions that do not apply.
 
 ## Install
 
-Not on npm yet. Clone the repo and install from the folder:
-
 ```sh
-git clone https://github.com/EviHex/pi-minimal
-pi install ./pi-minimal/dynamic-prompt
+pi install npm:@pi-minimal/dynamic-prompt
 ```
 
 ## Usage
