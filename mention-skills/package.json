@@ -9,7 +9,13 @@
     "skills",
     "prompt-templates",
     "autocomplete",
-    "mentions"
+    "mentions",
+    "dollar-mention",
+    "slash-commands",
+    "lazy-load",
+    "on-demand",
+    "context-saving",
+    "editor"
   ],
   "pi": {
     "extensions": [

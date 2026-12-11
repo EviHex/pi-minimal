@@ -8,6 +8,13 @@
     "pi-extension",
     "btw",
     "side-question",
+    "side-chat",
+    "ephemeral",
+    "overlay",
+    "quick-question",
+    "off-the-record",
+    "follow-up",
+    "no-history",
     "prompt-cache"
   ],
   "pi": {

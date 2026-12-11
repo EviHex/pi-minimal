@@ -7,9 +7,15 @@
     "pi-package",
     "pi-extension",
     "todo",
+    "todo-list",
     "tasks",
+    "task-tracker",
+    "checklist",
+    "progress",
+    "status",
     "widget",
-    "planning"
+    "planning",
+    "session"
   ],
   "pi": {
     "extensions": [

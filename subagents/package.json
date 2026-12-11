@@ -8,8 +8,15 @@
     "pi-extension",
     "subagents",
     "sub-agents",
+    "multi-agent",
     "delegation",
     "parallel",
+    "background",
+    "async",
+    "fork",
+    "spawn",
+    "worker",
+    "widget",
     "prompt-cache"
   ],
   "pi": {

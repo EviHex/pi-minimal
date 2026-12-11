@@ -8,8 +8,17 @@
     "pi-extension",
     "polyglot",
     "language",
+    "lang",
     "i18n",
-    "translation"
+    "multilingual",
+    "locale",
+    "bcp47",
+    "translation",
+    "response-language",
+    "chinese",
+    "japanese",
+    "french",
+    "spanish"
   ],
   "pi": {
     "extensions": [

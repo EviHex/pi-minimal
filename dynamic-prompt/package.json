@@ -6,11 +6,19 @@
   "keywords": [
     "pi-package",
     "pi-extension",
+    "dynamic-prompt",
+    "conditional-prompt",
     "system-prompt",
     "prompt",
+    "prompt-management",
     "rules",
     "agents-md",
-    "context"
+    "claude-md",
+    "mcp",
+    "cwd",
+    "model",
+    "context",
+    "context-saving"
   ],
   "pi": {
     "extensions": [

@@ -9,7 +9,14 @@
     "agents-md",
     "claude-md",
     "monorepo",
-    "context"
+    "nested",
+    "subdirectory",
+    "lazy-load",
+    "instructions",
+    "rules",
+    "workspace",
+    "context",
+    "context-saving"
   ],
   "pi": {
     "extensions": [

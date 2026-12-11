@@ -8,7 +8,13 @@
     "pi-extension",
     "plan",
     "plan-mode",
-    "read-only"
+    "planning",
+    "read-only",
+    "architect",
+    "explore",
+    "safe-mode",
+    "review-before-edit",
+    "shortcut"
   ],
   "pi": {
     "extensions": [
