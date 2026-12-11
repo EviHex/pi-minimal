@@ -1,7 +1,25 @@
 # @pi-minimal/plan-mode
 
-`/plan` toggles plan mode. When on, the system prompt tells the agent to stay
-read-only and output a plan. Nothing is blocked: the agent is trusted to obey.
+Sometimes you want the agent to read the codebase and think through an approach before it touches a single file. `/plan` (or `Ctrl+Alt+P`) flips your session into a lightweight, read-only planning mode—and flips it right back when you're ready to build.
+
+```text
+> /plan
+  ⏸ plan   (shown in the footer)
+
+> How should we split the auth middleware without breaking existing sessions?
+  [agent reads files, searches, and proposes a step-by-step plan — no edits]
+
+> /plan
+  Plan mode OFF (from your next message)
+
+> Looks good, go ahead with step 1.
+```
+
+## How it works
+
+- **Zero overhead until you use it.** Sessions that never toggle `/plan` get nothing added to the system prompt.
+- **Prompt-enforced, not tool-blocking.** Turning it on adds a short `plan_mode` system prompt section telling the agent to stick to read-only inspection (files, search, read-only shell/API/MCP calls) plus a one-line reminder while active. Nothing is hard-blocked—the agent is trusted to follow the rule, which keeps the extension tiny and predictable.
+- **Session-scoped.** State lives in memory, so `/reload`, `/new`, `/resume`, or restarting pi starts back in normal mode.
 
 ## Install
 

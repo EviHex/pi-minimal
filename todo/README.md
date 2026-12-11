@@ -1,8 +1,6 @@
 # @pi-minimal/todo
 
-A declarative todo list. The agent calls the `todo` tool with the full list each time
-(`pending`, `in_progress`, `done`); a widget above the editor shows it. The list is saved
-on the session branch, so it survives `/reload`, compaction and branch navigation.
+See what the agent is working on at a glance. The agent sends its full task list (`pending`, `in_progress`, `done`) to the `todo` tool whenever plans change, and a compact live widget above your editor tracks every step—surviving `/reload`, `/compact`, and `/tree` branch switches.
 
 ```text
 ● todos (1/4)
@@ -12,11 +10,12 @@ on the session branch, so it survives `/reload`, compaction and branch navigatio
 └─ ○ Ship
 ```
 
-- The tool result is a short echo: `1/4 done · active: "Write tests" · next: "Run check"`.
-- At most one item is `in_progress`; extra ones become `pending`.
-- When items are unfinished and the agent has made `reminderInterval` tool calls without
-  updating the list, one line is added to a tool result: `[todo: 1/4 done, active: "..." — call todo if progress changed.]`.
-- When every item is done, the widget hides at the start of the next turn.
+## Why declarative?
+
+- **No drift:** Sending the complete list on every update means no stale IDs, no partial patches getting out of sync, and at most one active `in_progress` item at a time (extras automatically become `pending`).
+- **Tiny context footprint:** The tool returns a one-line echo like `1/4 done · active: "Write tests" · next: "Run check"`.
+- **Gentle nudges:** If items are still unfinished after `reminderInterval` tool calls without an update, one short line is appended to a tool result (`[todo: 1/4 done, active: "..." — call todo if progress changed.]`) without touching earlier messages or breaking the prompt cache.
+- **Gets out of your way:** Once everything is done, the widget hides automatically on your next turn.
 
 ## Install
 
@@ -27,27 +26,32 @@ git clone https://github.com/EviHex/pi-minimal
 pi install ./pi-minimal/todo
 ```
 
-Remove other extensions that register a `todo` tool first: two tools with one name conflict.
+Remove other extensions that register a `todo` tool first: two tools with the same name will conflict.
 
 ## Commands
 
-- `/todo minimize`: toggle between the tree and one line (`● todos (1/4) › ◐ Write tests`).
-- `/todo clear`: empty the list. The agent is told with a hidden message added at the end
-  of the conversation (the prompt cache stays valid).
-- `/todo settings`: change the settings below in a menu. They are saved to `~/.pi/agent/settings.json`.
+- `/todo minimize` — switch between the full tree and a single line (`● todos (1/4) › ◐ Write tests`).
+- `/todo clear` — wipe the list and notify the agent with a hidden message at the end of the conversation (prompt cache stays intact).
+- `/todo settings` — open an interactive menu to adjust the settings below; saves to `~/.pi/agent/settings.json` (project `.pi/settings.json` overrides still win in that repo).
 
 ## Settings
 
-Under `"pi-minimal"."todo"` in `~/.pi/agent/settings.json` (global) or `.pi/settings.json`
-(project). Read at session start (use `/reload`). `guidelines` is read when the extension loads.
+Put settings in `~/.pi/agent/settings.json` (global) or `.pi/settings.json` (project), under `"pi-minimal"."todo"`. Merge your keys—do not overwrite the file. Settings are read at session start (run `/reload` after editing the file); `guidelines` is read when the extension loads and also needs `/reload`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `defaultMinimized` | boolean | `false` | Start with the one-line widget. |
-| `hideCompletedOnNextTurn` | boolean | `true` | Hide the widget when all items are done and a new turn starts. |
-| `reminderInterval` | integer | `8` | Tool calls between reminders while items are unfinished. `0` turns them off. |
-| `guidelines` | `"default"` \| `"always"` \| `"off"` \| string[] | `"default"` | Prompt lines for the tool. `default`: use `todo` for tasks with 3+ steps, skip trivial ones. `always`: use it on every task that needs tools. `off`: none. An array is used as is. Bad values mean `default`. Needs `/reload`. |
+| `defaultMinimized` | boolean | `false` | Start sessions with the compact one-line widget instead of the full tree. |
+| `hideCompletedOnNextTurn` | boolean | `true` | Hide the widget automatically on the next turn once every item is `done`. |
+| `reminderInterval` | integer | `8` | Number of tool calls without a `todo` update before appending a reminder while items remain unfinished. Set to `0` to turn reminders off. |
+| `guidelines` | `"default"` \| `"always"` \| `"off"` \| string[] | `"default"` | Prompt lines attached to the `todo` tool. `default`: use for 3+ step tasks, skip trivial ones. `always`: use on every task that needs tools. `off`: none. A string array is used verbatim. Invalid values fall back to `default`. Needs `/reload`. |
 
 ```json
-{ "pi-minimal": { "todo": { "defaultMinimized": true, "reminderInterval": 5 } } }
+{
+  "pi-minimal": {
+    "todo": {
+      "defaultMinimized": true,
+      "reminderInterval": 5
+    }
+  }
+}
 ```

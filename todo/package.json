@@ -1,7 +1,7 @@
 {
   "name": "@pi-minimal/todo",
   "version": "0.2.0",
-  "description": "A live todo list the agent keeps up to date: a compact widget above the editor that survives /reload, compaction and branch navigation. The agent sends the full list each time, so it never drifts.",
+  "description": "A live task list above your editor that the agent keeps up to date via the `todo` tool. Each update replaces the whole list so it never drifts, survives `/reload` and `/compact`, and stays out of your way with `/todo`.",
   "type": "module",
   "keywords": [
     "pi-package",

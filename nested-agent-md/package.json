@@ -1,7 +1,7 @@
 {
   "name": "@pi-minimal/nested-agent-md",
   "version": "0.1.0",
-  "description": "Monorepo-friendly AGENTS.md and CLAUDE.md: instruction files in subdirectories reach the agent the first time it touches that folder. Zero upfront context cost.",
+  "description": "Lazy-load subdirectory AGENTS.md and CLAUDE.md files the first time the agent reads, edits, or writes in a folder. Built for monorepos, with zero upfront context cost and no prompt-cache busting.",
   "type": "module",
   "keywords": [
     "pi-package",

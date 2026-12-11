@@ -1,31 +1,33 @@
 # @pi-minimal/nested-agent-md
 
-Pi loads the `AGENTS.md` (or `CLAUDE.md`) of your working directory and its parents
-at startup. This extension adds the ones **below** it, lazily: the first time the
-agent touches a directory, that directory's instruction file reaches the agent. Nothing
-is added to the system prompt, so a project with many nested files costs nothing until
-the agent goes there.
+Keep per-folder `AGENTS.md` and `CLAUDE.md` rules across a monorepo without bloating your
+system prompt. Pi loads instruction files for your working directory and its parents at
+startup; this extension lazily delivers the ones **below** it the first time the agent
+reads, edits, or writes a file in that folder.
+
+Nothing is added to the system prompt, so folders the agent never touches cost zero tokens
+and your prompt cache stays intact.
 
 ```text
-project/            <- cwd
-├── AGENTS.md       loaded by pi at startup
-├── src/
-│   ├── AGENTS.md   loaded when the agent reads, edits or writes anything in src/
-│   └── api/
-│       ├── CLAUDE.md   same, for src/api/ (deepest file is listed last, so it wins)
-│       └── users.ts
+project/                <- cwd
+├── AGENTS.md           loaded by pi at startup
+└── src/
+    ├── AGENTS.md       delivered on first read/edit/write inside src/
+    └── api/
+        ├── CLAUDE.md   delivered next for src/api/ (deepest file listed last, so it wins)
+        └── users.ts
 ```
 
-A file **outside** the working directory gets the same, up to the root of its git
-repository (the directory with `.git`). That root's own file is included, since pi did
-not load it. A file in no git repository gets nothing.
+It also works for files **outside** your working directory, walking up to that file's git
+repository root (the directory containing `.git`). The repo root's instruction file is
+included too, since pi did not load it at startup. Files outside any git repo are skipped.
 
 ```text
-~/notes/            <- cwd
-~/work/app/         a git repository
-├── AGENTS.md       loaded when the agent touches anything in ~/work/app/
+~/notes/                <- cwd
+~/work/app/             <- a git repository
+├── AGENTS.md           delivered on first access inside ~/work/app/
 └── lib/
-    ├── AGENTS.md   same, for lib/
+    ├── AGENTS.md       delivered for lib/
     └── db.ts
 ```
 
@@ -37,40 +39,39 @@ pi install npm:@pi-minimal/nested-agent-md
 
 ## Settings
 
-None. To change the watched tools (`read`, `edit`, `write`) or the size limit (32,000
-characters per file), fork and edit the constants at the top of `index.ts`.
+None. Works out of the box with no configuration.
 
-## Behavior
+To change the watched tools (`read`, `edit`, `write`) or the per-file size limit (32,000
+characters), fork the package and edit the constants at the top of `index.ts`.
 
-- File names and their order are the same as pi's own: `AGENTS.override.md`,
-  `AGENTS.md`, `AGENTS.MD`, `CLAUDE.md`, `CLAUDE.MD`. One file per directory.
-- The text is appended to the tool result, parents first. Each file comes once, as long
-  as the model still sees it: after `/tree` to a branch that never loaded it, or after
-  compaction dropped it, it comes again at the next access. `/resume` and `/reload`
-  remember what the session already has.
-- Calls made from a codemode script count too. Their rules are added to the codemode
-  result, which is what the model sees, even when the script failed.
-- For `edit` and `write` the rules arrive in the result, after the change. Nothing is
-  blocked.
-- Reading the instruction file itself adds no second copy.
-- Paths are read like pi's tools read them: `@src/x.ts` and `~/...` work.
-- If a file cannot be read, you get a warning, and the agent is told that its rules
-  are not applied.
-- A symlink that points outside the project is ignored, and so is a symlink to a file
-  that pi loaded at startup.
-- Paths are shown relative to the working directory, and absolute (symlinks resolved)
-  outside it.
-- Skipped: anything under `node_modules` (package files are not your project's rules),
-  and pi's agent directory (`~/.pi/agent`) when cwd contains it, since pi loaded its
-  `AGENTS.md` at startup.
-- A file longer than 32,000 characters is cut, with a note to read the rest.
+## How it works
+
+- **Same file precedence as pi:** Looks for `AGENTS.override.md`, `AGENTS.md`,
+  `AGENTS.MD`, `CLAUDE.md`, `CLAUDE.MD` (first match per directory).
+- **Delivered once per context:** Instructions are appended to the tool result, parents
+  first. `/resume` and `/reload` remember what is already in the conversation; if `/tree`
+  moves to a branch without a file or compaction drops it, it is delivered again on the
+  next access.
+- **Works with `codemode`:** Nested `read`/`edit`/`write` calls inside a codemode script
+  are tracked too, and their rules are attached to the outer codemode result (even if the
+  script errors partway through).
+- **Non-blocking:** `edit` and `write` are never blocked — rules arrive with the tool
+  result right after the call.
+- **No duplicates:** Reading an instruction file directly marks it as seen without
+  appending a second copy. Paths with `@` prefixes or `~/` work just like pi's tools.
+- **Safe boundaries:** Skips `node_modules` (so third-party packages cannot inject rules),
+  skips pi's agent directory (`~/.pi/agent`) when inside cwd, and ignores symlinks that
+  escape the project or point to a file pi already loaded.
+- **Large or unreadable files:** Files over 32,000 characters are truncated with a note
+  telling the agent to read the rest. If a file cannot be read (e.g. permissions), both
+  you and the agent are notified. Paths are shown relative to cwd inside the project, and
+  as resolved absolute paths outside it.
 
 ## Limits
 
-- Outside the working directory, only files in a git repository.
-- Only `read`, `edit` and `write` (also from codemode). Shell commands, `ls`/`find`/`grep`
-  and MCP tools are not watched.
+- Outside the working directory, only files inside a git repository are covered.
+- Only `read`, `edit`, and `write` (including nested codemode calls) trigger loading.
+  Shell commands, `ls`/`find`/`grep`, and MCP tools are not watched.
 - A partial read (`offset`/`limit`) of an instruction file counts as seen.
 - `pi --no-context-files` is not detected: nested files still load.
-- A file that cannot be read (no permission) is reported to you and to the agent once.
-  It is tried again after `/reload`.
+- Unreadable files are reported once; fix the file and run `/reload` to try again.

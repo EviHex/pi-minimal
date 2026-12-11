@@ -1,17 +1,20 @@
 # @pi-minimal/btw
 
-`/btw` (or `/btw <question>`) opens a side-question panel about the conversation while the
-agent keeps working. You can ask as many follow-up questions as you want; press `Ctrl+C` (or
-`Esc`) to close it. Nothing is saved: the main agent never sees the side thread.
+Have a quick question about what the agent is doing, but don't want to interrupt it or clutter your session history? Type `/btw` to pop open a throwaway side-chat panel while the main run keeps going.
 
-The side thread starts from the same conversation, model and thinking level as the main agent,
-and each follow-up appends cleanly to it. A warm prompt cache serves the conversation (and
-earlier side turns): you pay full price only for each new question and answer. After a few
-idle minutes the cache expires, and the conversation is billed again.
+```text
+/btw why did you pick that approach instead of a mutex?
+```
+
+The panel opens right over your session with full context of the conversation. Ask as many follow-ups as you like, then hit `Esc` or `Ctrl+C` to close it. Nothing is saved, and the main agent never sees the side thread.
+
+## Why it stays cheap
+
+The side thread snapshots your current conversation and uses the exact same model and thinking level as the main agent. Because the prefix matches, a warm prompt cache covers the whole history (and each earlier side turn)—you only pay full price for the new question and answer. Once the cache expires after a few idle minutes, the conversation is billed normally again.
 
 ## Install
 
-Not on npm yet. From source:
+Not on npm yet. Install from source:
 
 ```sh
 git clone https://github.com/EviHex/pi-minimal
@@ -20,15 +23,13 @@ pi install ./pi-minimal/btw
 
 ## Usage
 
-- `/btw why did you pick that approach?` — opens the panel and asks right away.
-- `/btw` — opens an empty panel ready for your question.
-- Type follow-up questions in the panel input and press `Enter`.
-- `PageUp` / `PageDown`, `Ctrl+↑` / `Ctrl+↓`, or mouse wheel scroll long answers.
-- `Ctrl+C` or `Esc` stops a streaming answer, or closes the panel when idle.
-- The side thread has the agent's tools in its context (that keeps the cache), but it is told
-  to answer from the conversation only, without tools.
+- `/btw <question>` — open the panel and send your question immediately.
+- `/btw` — open an empty panel and type your question inside.
+- Press `Enter` in the panel to send follow-ups in the same side thread.
+- Scroll long answers with `PageUp` / `PageDown`, `Ctrl+↑` / `Ctrl+↓`, or the mouse wheel.
+- Press `Esc` or `Ctrl+C` once to stop a streaming reply, or again when idle to close the panel.
+- Read-only by design: the side thread keeps the main agent's tool declarations in context (so the prompt cache still hits), but is instructed to answer from the conversation alone without calling tools.
 
 ## Settings
 
-None. It always uses the current model and thinking level: another model could not read the
-conversation from the cache.
+None. `/btw` always uses your current model and thinking level—switching models would miss the prompt cache.

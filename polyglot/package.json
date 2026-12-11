@@ -1,7 +1,7 @@
 {
   "name": "@pi-minimal/polyglot",
   "version": "0.1.1",
-  "description": "Make the agent think and reply in your language. /lang picks a saved language reminder with tag completion; it lives in its own system prompt section and works with other extensions.",
+  "description": "Have the agent think and reply in your language, without touching your code or docs. /lang picks from 11 built-in languages (or your own Markdown files) with Tab completion and remembers your choice.",
   "type": "module",
   "keywords": [
     "pi-package",

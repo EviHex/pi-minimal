@@ -1,7 +1,7 @@
 {
   "name": "@pi-minimal/subagents",
   "version": "0.1.1",
-  "description": "Sub-agents that fork the conversation and reuse its prompt cache: same context, tools and model, and you pay only for the new task. Run them in parallel in the background; /sa shows what they do.",
+  "description": "Run background sub-agents that fork your conversation and hit the prompt cache, so you pay only for the new task. Adds the `subagent` tool, parallel groups, and `/sa` to spawn, track, and configure them in a live widget.",
   "type": "module",
   "keywords": [
     "pi-package",

@@ -1,8 +1,21 @@
 # @pi-minimal/polyglot
 
-A small language reminder for current Pi. It puts a Markdown prompt in the
-native `polyglot_language` system section, without replacing the whole prompt
-or interfering with other extensions such as plan-mode.
+Keep the agent thinking and replying in your preferred language—without translating your code, identifiers, or existing docs. Run `/lang` to pick one of 11 built-in languages (or drop in your own Markdown prompt), and pi remembers your choice across sessions.
+
+```text
+> /lang fr
+  Language: fr
+  Polyglot Français   (shown in the footer)
+
+> /lang zh-Hans
+  Language: zh-hans
+  Polyglot 简体中文
+
+> /lang off
+  Language: off
+```
+
+It injects only its own `polyglot_language` system prompt section, so it plays nicely alongside other extensions like `plan-mode`.
 
 ## Install
 
@@ -13,10 +26,21 @@ git clone https://github.com/EviHex/pi-minimal
 pi install ./pi-minimal/polyglot
 ```
 
-## Languages
+## Usage
 
-Languages use BCP 47 tags, not country flags. Chinese tags specify the script,
-not a country or region. Built-ins, in the preferred order:
+- `/lang <code>` — switch language (for example `/lang en`, `/lang zh-Hans`, `/lang es`) and save it.
+- `/lang off` — turn off language reminders and save that choice.
+- `/lang` — show the current language and usage.
+
+Type `/lang ` and press **Tab** to autocomplete built-in tags and `off`. You can filter by tag (`zh`, `fr`) or native name (`Français`, `日本語`). Custom language filenames can be typed directly.
+
+Tags are case-insensitive and saved in lowercase (`zh-Hans` → `zh-hans`) as `defaultLang` in `<agent-dir>/polyglot.json` (defaults to `zh-hans` if nothing is saved yet). New and resumed sessions restore that choice automatically, including legacy `zhs` / `zh` values mapped to `zh-hans` / `zh-hant`.
+
+If saving fails, the new language still applies for the current session and an error is shown. Invalid codes leave your current language untouched.
+
+## Built-in languages
+
+Languages use BCP 47 tags rather than country flags, and prompts avoid tying a language to a specific country or regional dialect (Arabic uses Modern Standard Arabic; Chinese distinguishes simplified vs. traditional script).
 
 | Tag | Language |
 | --- | --- |
@@ -32,100 +56,43 @@ not a country or region. Built-ins, in the preferred order:
 | `de` | Deutsch |
 | `pt` | Português |
 
-Arabic uses Modern Standard Arabic rather than a regional dialect. Language
-prompts do not bind a language to a country. Chinese prompts specify simplified
-or traditional characters without prescribing mainland or Taiwan vocabulary.
+## Custom prompts
 
-## Usage
+Each built-in language is a plain Markdown file in `langs/<code>.md`. To customize a built-in language—or add a new one—place a Markdown file at:
 
-- `/lang zh-Hans` — switch to Simplified Chinese and save the choice
-- `/lang zh-Hant` — switch to Traditional Chinese and save the choice
-- `/lang es` — switch to Spanish and save the choice
-- `/lang off` — stop injecting language rules and save that choice
-- `/lang` — show the current choice and usage
+```text
+<agent-dir>/polyglot-languages/<code>.md
+```
 
-After `/lang `, Tab completes built-in tags and `off`. Filter by code or native
-language name, for example `zh` or `Français`. Custom prompt codes can still be
-typed directly.
+(`<agent-dir>` is `~/.pi/agent` by default.)
 
-Tags are case-insensitive and stored as lowercase filenames and config values:
-`zh-Hans` becomes `zh-hans`. The help text and table above use the preferred order;
-autocomplete offers these tags in that order, followed by `off`. There is no cycling menu.
-
-A successful selection applies to this session and is saved as `defaultLang` in
-`<agent-dir>/polyglot.json`. New and resumed sessions read that choice. `off` is
-saved too. Without a saved choice, the default is `zh-hans`.
-
-If saving fails, the current selection still works and an error reports that it
-was not saved. Invalid selections leave the current language unchanged. A broken
-saved setting reports an error and starts with `zh-hans`.
-
-Old saved values `zhs` and `zh` are read as `zh-hans` and `zh-hant` respectively.
-Startup does not rewrite the config; the next `/lang <code>` saves the new code.
-Use the new tags in commands, and rename any custom Chinese prompt files to match.
+- **Live reload:** prompt files are read before each turn, so edits take effect immediately without restarting pi.
+- **Code stays intact:** built-in prompts separate explanation language from code comments, quotes, translations, and existing documents.
+- **No silent fallback:** if a prompt file is empty or unreadable, you get an error once per code and no language section is added for that turn. Any YAML frontmatter in custom files is stripped.
+- **Prompt guidance only:** it does not translate messages or restrict tools. During compaction, it also asks the summarizer not to bake language preferences into the summary.
 
 ## Settings
 
 Put settings in `~/.pi/agent/settings.json` (global) or `.pi/settings.json`
-(project), under `"pi-minimal"."polyglot"`. Merge the keys; do not overwrite the
-file. Settings are read at session start (use `/reload`).
+(project), under `"pi-minimal"."polyglot"`. Merge the keys; do not overwrite
+the file. Settings are read at session start (use `/reload`).
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `showStatus` | boolean | `true` | Show the current language in the footer. |
+| `showStatus` | boolean | `true` | Show the current language in the footer (e.g. `Polyglot 简体中文`, or `Polyglot <code>` for custom files; hidden when `off`). |
 
 ```json
 { "pi-minimal": { "polyglot": { "showStatus": false } } }
 ```
 
-The language choice itself is not a setting. `/lang` saves it as `defaultLang` in
-`<agent-dir>/polyglot.json`.
-
-## Footer
-
-The footer shows the current language, such as `Polyglot 简体中文`. Custom codes
-show the code (`Polyglot yue`). Nothing is shown when the language is `off`.
-The status is on by default. To hide it, see [Settings](#settings).
-
-## Not included
-
-There is no settings panel, alias matching, language cycling, or
-branch-specific history. `/polyglot`, `auto`, `config`, and `refresh` are removed.
-Old session language records and obsolete UI configuration fields are ignored.
-The next `/lang <code>` saves only `defaultLang`.
-
-## Prompts
-
-Built-in prompts are plain Markdown without frontmatter or flags, stored in
-`langs/<code>.md`. A file at
-`<agent-dir>/polyglot-languages/<code>.md` overrides the built-in with that filename.
-The agent directory comes from Pi's `getAgentDir()` (`~/.pi/agent` by default).
-
-The filename is the language code. Existing custom frontmatter is still stripped,
-not interpreted; metadata such as aliases, labels and ordering is unused.
-
-All prompts separate the language used to explain things to the user from the
-language required for translations, quotations, code comments and documents.
-Unless translation is requested, existing content keeps its language.
-
-Prompts are read each turn, so edits need no refresh command. Empty or unreadable
-prompts produce an error and no language section for that turn; no emergency
-language packs or silent fallback to a built-in override exist.
-
-This is prompt guidance, not enforcement. It does not translate messages or
-restrict tools. Restart Pi after updating the extension itself.
+The selected language itself is user state, not a setting: `/lang` saves it as `defaultLang` in `<agent-dir>/polyglot.json`.
 
 ## Check
 
-Run from a clone of the repository (the check is not part of the npm package):
+From a clone of the repo:
 
 ```sh
-npm run check -w polyglot   # at the repo root
-# For a different installed Pi package directory:
-PI_CHECK_HOST=/path/to/@earendil-works/pi-coding-agent npm run check
+npm run check -w polyglot
+# Optional: point at a different installed pi package
+PI_CHECK_HOST=/path/to/@earendil-works/pi-coding-agent npm run check -w polyglot
 ```
-
-Tests use an installed Pi and temporary files. They cover all 11 language prompts,
-saved choices, legacy Chinese codes, autocomplete, errors, custom files and section composition.
-They do not change user settings, load user extensions, call a model, install
-dependencies, or restart Pi.

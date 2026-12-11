@@ -1,7 +1,7 @@
 {
   "name": "@pi-minimal/plan-mode",
   "version": "1.0.2",
-  "description": "/plan toggles a read-only plan mode: the agent explores and proposes a plan before it changes anything. One command, one short prompt, no tool blocking.",
+  "description": "Think before the agent edits. /plan (or Ctrl+Alt+P) switches into a read-only mode where the agent explores and proposes a plan first, using a lightweight prompt instead of blocking tools.",
   "type": "module",
   "keywords": [
     "pi-package",
