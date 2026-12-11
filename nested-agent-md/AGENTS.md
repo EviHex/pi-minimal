@@ -78,9 +78,3 @@ ignore globs, notification when a file loads, settings, `ls`/`find`/`grep`.
   replace it to play /tree and compaction, and `restart()` plays /resume.
 - `README.md` — usage (single source).
 - `package.json` — `pi` manifest and package metadata.
-
-## Conventions
-
-- Keep it minimal. Add code only for a real need.
-- Lives in the pi-minimal jj repo (see root `AGENTS.md`).
-- After edits, restart pi or `/reload`.

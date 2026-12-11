@@ -184,9 +184,3 @@ inactive. See `README.md` for users.
   (cycling, editor, saving) runs in `test.ts` against fake `pi`, `ctx.ui` and keystrokes.
 - Mutation survivors left: equivalent `??`/`||` swaps, the Bun branch of `piInvocation`
   (only differs inside Bun), and the SIGKILL fallback (5 s; marked `shortcut:`).
-
-## Conventions
-
-- Keep it minimal. Add code only for a real need.
-- Lives in the pi-minimal jj repo (see root `AGENTS.md`).
-- After edits, restart pi or `/reload`.

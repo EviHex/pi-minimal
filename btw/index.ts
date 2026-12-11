@@ -1,5 +1,4 @@
 import type { AssistantMessage, Message, Model } from "@earendil-works/pi-ai";
-import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import {
 	AssistantMessageComponent,
 	buildSessionContext,
@@ -29,7 +28,9 @@ import {
 	sideUserMessage,
 	sliceViewport,
 	withImagesBlocked,
-} from "./side-question.js";
+} from "./side-question.ts";
+
+type ThinkingLevel = ReturnType<ExtensionAPI["getThinkingLevel"]>;
 
 const OVERLAY_OPTIONS = {
 	width: "88%" as const,

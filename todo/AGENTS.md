@@ -23,9 +23,8 @@ the branch on `session_start`, `session_compact` and `session_tree`. See `README
   project `settings.json` files itself) and pi reads `promptGuidelines` from the tool
   definition when it builds the tool registry, so it is fixed per load: a change needs
   `/reload`. Never change it mid-session (prompt cache).
-- Settings are written only by `/todo settings` (`writeTodoSettings`, merge under
-  `"pi-minimal"."todo"`); everything else only reads them. This is the one exception to
-  the repo rule "extensions never write settings", because the user asks for it in a menu.
+- Settings are written only by `/todo settings` (`writeTodoSettings`, merging under
+  `"pi-minimal"."todo"` in the global `settings.json`); everything else only reads them.
 
 ## Files
 

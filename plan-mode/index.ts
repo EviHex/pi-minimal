@@ -1,6 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { PROMPT_PLAN_MODE_OFF, PROMPT_PLAN_MODE_ON, PROMPT_PLAN_MODE_REMINDER } from "./prompts.js";
-import { loadSettings } from "./settings.js";
+import { PROMPT_PLAN_MODE_OFF, PROMPT_PLAN_MODE_ON, PROMPT_PLAN_MODE_REMINDER } from "./prompts.ts";
+import { loadSettings } from "./settings.ts";
 
 export default function (pi: ExtensionAPI) {
 	let on = false;

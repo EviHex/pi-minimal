@@ -20,7 +20,7 @@ const LANGUAGES = [
 async function readPrompt(code: string): Promise<string> {
 	if (!/^[a-z0-9][a-z0-9_-]*$/.test(code)) throw new Error("Use a language filename, such as zh-hans or fr.");
 	const raw = await readFile(join(getAgentDir(), "polyglot-languages", `${code}.md`), "utf8")
-		.catch((error) => {
+		.catch((error: NodeJS.ErrnoException) => {
 			if (error.code !== "ENOENT") throw error;
 			return readFile(new URL(`./langs/${code}.md`, import.meta.url), "utf8");
 		});
@@ -42,7 +42,7 @@ export default function polyglot(pi: ExtensionAPI) {
 		const settings = pi.getSettings() as { "pi-minimal"?: { polyglot?: { showStatus?: boolean } } };
 		showStatus = settings["pi-minimal"]?.polyglot?.showStatus !== false;
 		try {
-			const raw = await readFile(configPath, "utf8").catch((error) => {
+			const raw = await readFile(configPath, "utf8").catch((error: NodeJS.ErrnoException) => {
 				if (error.code !== "ENOENT") throw error;
 			});
 			if (raw === undefined) return setStatus(ctx); // No saved choice: keep the default.

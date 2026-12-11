@@ -14,7 +14,7 @@ idle minutes the cache expires, and the conversation is billed again.
 Not on npm yet. From source:
 
 ```sh
-git clone https://github.com/EviHex/pi-minimal.git
+git clone https://github.com/EviHex/pi-minimal
 pi install ./pi-minimal/btw
 ```
 

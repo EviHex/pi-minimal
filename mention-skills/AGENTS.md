@@ -33,7 +33,7 @@ and the agent reads the file itself.
 
 - Static prompt text: the `mention_skills` section, 211 characters, about 50 tokens (chars/4),
   on every request. It is fixed text, so the prompt cache stays valid.
-- `check.ts` covers path rewrite, attachments, skill-wins-clash and the autocomplete provider
+- `test.ts` covers path rewrite, attachments, skill-wins-clash and the autocomplete provider
   (with a fake host provider). Not smoke-tested in a live pi: load, `/reload`, the `$` menu.
 
 ## Limits
@@ -49,11 +49,6 @@ and the agent reads the file itself.
 ## Files
 
 - `index.ts` — the extension.
-- `check.ts` — self-check of the path rewrite and the attachments (not published).
+- `test.ts` — `node:test` for path rewrite, attachments, and autocomplete (not published).
 - `README.md` — usage and settings.
-- `package.json` — `pi` manifest; `npm run check` runs `tsc` and `check.ts`.
-
-## Conventions
-
-Lives in the pi-minimal jj repo. Follow the root `AGENTS.md`. Restart pi or
-`/reload` to load changes.
+- `package.json` — `pi` manifest; `npm run check` runs `tsc` and `test.ts`.

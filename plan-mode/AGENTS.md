@@ -1,4 +1,4 @@
-# pi-minimal-plan-mode
+# @pi-minimal/plan-mode
 
 `/plan` toggles plan mode. When on, a `plan_mode` section is added to the system
 prompt telling the agent to stay read-only and output a plan. When toggled
@@ -30,11 +30,4 @@ may now make changes. That is all.
 - `index.ts` — the extension: `/plan` command, shortcut, prompt injection.
 - `prompts.ts` — the ON/OFF prompt texts.
 - `settings.ts` — settings type, defaults, `loadSettings()`.
-- `package.json` — `pi` manifest and package metadata (`index.ts` alone
-  would also be discovered).
-
-## Conventions
-
-- Keep it minimal. Add code only for a real need.
-- Lives in the pi-minimal jj repo (see root `AGENTS.md`).
-- After edits, run `/reload` to load changes.
+- `package.json` — `pi` manifest and package metadata.

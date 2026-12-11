@@ -25,8 +25,5 @@ whole system prompt: that can hide other extensions' sections from the model.
 
 - `index.ts` — loading, saved choice, command/completion and section injection.
 - `langs/*.md` — language instructions.
-- `check.mjs` — `npm run check`, run from the clone (not shipped), using an already-installed Pi and temporary state in `os.tmpdir()`.
-  It never installs dependencies or modifies user settings.
+- `check.mjs` — run by `npm run check` (after `tsc -p .`), using an already-installed Pi and temporary state in `os.tmpdir()`. Never installs dependencies or modifies user settings.
 - `package.json` — scoped npm package and Pi manifest.
-
-Lives in the pi-minimal jj repository. Follow the root conventions.

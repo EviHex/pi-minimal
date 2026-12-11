@@ -2,14 +2,14 @@
   "name": "pi-minimal",
   "private": true,
   "workspaces": [
-    "plan-mode",
+    "btw",
     "dynamic-prompt",
-    "polyglot",
     "mention-skills",
     "nested-agent-md",
+    "plan-mode",
+    "polyglot",
     "subagents",
-    "todo",
-    "btw"
+    "todo"
   ],
   "scripts": {
     "check": "npm run check --workspaces --if-present"

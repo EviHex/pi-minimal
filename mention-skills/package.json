@@ -2,6 +2,7 @@
   "name": "@pi-minimal/mention-skills",
   "version": "1.0.3",
   "description": "Type $ to autocomplete skills and prompt templates, like @ for files. The agent gets the file path and reads it on demand, so nothing costs context until you use it.",
+  "type": "module",
   "keywords": [
     "pi-package",
     "pi-extension",
@@ -26,7 +27,7 @@
     "typescript": "^5.9.0"
   },
   "scripts": {
-    "check": "tsc -p . && node check.ts"
+    "check": "tsc -p . && node --test test.ts"
   },
   "repository": {
     "type": "git",
@@ -41,6 +42,5 @@
   ],
   "publishConfig": {
     "access": "public"
-  },
-  "type": "module"
+  }
 }

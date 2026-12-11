@@ -64,7 +64,7 @@ const merge = (a: Found, b: Found): Found => ({ files: [...a.files, ...b.files],
 
 const none = (): Found => ({ files: [], texts: [] });
 
-export default function (pi: ExtensionAPI): void {
+export default function (pi: ExtensionAPI) {
 	// pi's agent dir (~/.pi/agent). Read once: it does not change during a run.
 	const agentDir = real(getAgentDir());
 

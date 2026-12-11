@@ -6,22 +6,20 @@ Small yet powerful [pi](https://pi.dev) extensions. Each one does one thing, cos
 
 Each package does one thing, works with sane defaults, and costs little context. The full criteria are in [`AGENTS.md`](./AGENTS.md#what-qualifies-as-a-package).
 
-## Published extensions
+## Extensions
 
-Extensions with installation commands are public. 
+Extensions with an `npm:` command are published. The rest are in development and can be installed from source or forked.
 
-Others are still in development or being tested, and could be published or deleted in the future. You're welcome to install from source or fork them.
-
-| Package                                    | What it does                                                                    | Install                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------- |
-| [`plan-mode`](./plan-mode)                 | `/plan` toggles a read-only instruction in the system prompt.                   | `pi install npm:@pi-minimal/plan-mode`      |
-| [`mention-skills`](./mention-skills)       | `$` autocompletes skills and prompt templates. The agent gets their file paths. | `pi install npm:@pi-minimal/mention-skills` |
-| [`polyglot`](./polyglot)                   | `/lang` selects a saved language reminder.                                      | From source (not yet published)             |
-| [`dynamic-prompt`](./dynamic-prompt)       | Adds a prompt file to the system prompt only when its rule matches.             | `pi install npm:@pi-minimal/dynamic-prompt` |
-| [`nested-agent-md`](./nested-agent-md)     | Subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.           | `pi install npm:@pi-minimal/nested-agent-md` |
-| [`subagents`](./subagents)                 | Sub-agents that fork the conversation and reuse its prompt cache.               | From source (not yet published)             |
-| [`todo`](./todo)                           | `todo` tool and `/todo`: a todo list widget the agent keeps up to date.         | From source (not yet published)             |
-| [`btw`](./btw)                             | `/btw` asks a side question that reuses the prompt cache and is not saved.      | From source (not yet published)             |
+| Package                                | What it does                                                                    | Install                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| [`btw`](./btw)                         | `/btw` asks a side question that reuses the prompt cache and is not saved.      | From source (not yet published)              |
+| [`dynamic-prompt`](./dynamic-prompt)   | Adds a prompt file to the system prompt only when its rule matches.             | `pi install npm:@pi-minimal/dynamic-prompt`  |
+| [`mention-skills`](./mention-skills)   | `$` autocompletes skills and prompt templates. The agent gets their file paths. | `pi install npm:@pi-minimal/mention-skills`  |
+| [`nested-agent-md`](./nested-agent-md) | Subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.           | `pi install npm:@pi-minimal/nested-agent-md` |
+| [`plan-mode`](./plan-mode)             | `/plan` toggles a read-only instruction in the system prompt.                   | `pi install npm:@pi-minimal/plan-mode`       |
+| [`polyglot`](./polyglot)               | `/lang` selects a saved language reminder.                                      | From source (not yet published)              |
+| [`subagents`](./subagents)             | Sub-agents that fork the conversation and reuse its prompt cache.               | From source (not yet published)              |
+| [`todo`](./todo)                       | `todo` tool and `/todo`: a todo list widget the agent keeps up to date.         | From source (not yet published)              |
 
 To try one without installing it: `pi -e npm:@pi-minimal/<extension-name>`.
 

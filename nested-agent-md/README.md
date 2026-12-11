@@ -31,11 +31,8 @@ not load it. A file in no git repository gets nothing.
 
 ## Install
 
-Not on npm yet. Clone the repo and install from the folder:
-
 ```sh
-git clone https://github.com/EviHex/pi-minimal
-pi install ./pi-minimal/nested-agent-md
+pi install npm:@pi-minimal/nested-agent-md
 ```
 
 ## Settings

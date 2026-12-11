@@ -1,4 +1,4 @@
-# pi-minimal-dynamic-prompt
+# @pi-minimal/dynamic-prompt
 
 Personal prompts with conditions. `~/.pi/agent/dynamic-prompt/rules.ts` exports
 `{ file | name+text, when }[]`; each prompt (a `.md` file, or an inline `text`) whose
@@ -60,9 +60,3 @@ system prompt (section `dynamic_prompt_<file name or name>`). See `README.md` fo
 - `evaluate.ts` — pure logic: `enabledMcpServers`, `evaluateRules` (rules to sections + errors).
 - `test.ts` — `node:test` tests of `evaluate.ts`; run by `npm run check`.
 - `package.json` — `pi` manifest and package metadata.
-
-## Conventions
-
-- Keep it minimal. Add code only for a real need.
-- Lives in the pi-minimal jj repo (see root `AGENTS.md`).
-- After edits, restart pi to load changes.

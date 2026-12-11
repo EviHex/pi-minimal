@@ -2,6 +2,7 @@
   "name": "@pi-minimal/plan-mode",
   "version": "1.0.2",
   "description": "/plan toggles a read-only plan mode: the agent explores and proposes a plan before it changes anything. One command, one short prompt, no tool blocking.",
+  "type": "module",
   "keywords": [
     "pi-package",
     "pi-extension",

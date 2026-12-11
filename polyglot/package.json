@@ -2,6 +2,7 @@
   "name": "@pi-minimal/polyglot",
   "version": "0.1.1",
   "description": "Make the agent think and reply in your language. /lang picks a saved language reminder with tag completion; it lives in its own system prompt section and works with other extensions.",
+  "type": "module",
   "keywords": [
     "pi-package",
     "pi-extension",
@@ -10,29 +11,34 @@
     "i18n",
     "translation"
   ],
-  "license": "MIT",
-  "files": [
-    "index.ts",
-    "README.md",
-    "LICENSE",
-    "langs"
-  ],
   "pi": {
     "extensions": [
       "./index.ts"
     ]
   },
-  "scripts": {
-    "check": "node check.mjs --check"
-  },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.4.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.4.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "check": "tsc -p . && node check.mjs --check"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/EviHex/pi-minimal.git",
     "directory": "polyglot"
   },
+  "license": "MIT",
+  "files": [
+    "index.ts",
+    "langs",
+    "README.md",
+    "LICENSE"
+  ],
   "publishConfig": {
     "access": "public"
   }
