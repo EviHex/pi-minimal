@@ -1,6 +1,6 @@
 {
   "name": "@pi-minimal/todo",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A live task list above your editor that the agent keeps up to date via the `todo` tool. Each update replaces the whole list so it never drifts, survives `/reload` and `/compact`, and stays out of your way with `/todo`.",
   "type": "module",
   "keywords": [

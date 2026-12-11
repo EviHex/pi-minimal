@@ -1,6 +1,6 @@
 {
   "name": "@pi-minimal/btw",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ask quick side questions without derailing the main run. /btw opens a throwaway chat panel that reuses your prompt cache for cheap follow-ups and leaves your session history untouched.",
   "type": "module",
   "keywords": [

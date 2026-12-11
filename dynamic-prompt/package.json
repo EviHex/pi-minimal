@@ -1,6 +1,6 @@
 {
   "name": "@pi-minimal/dynamic-prompt",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Stop stuffing every rule into AGENTS.md. Write plain TypeScript conditions on cwd, model, thinking level, tools, MCP servers, skills, or env so only the prompts that actually apply reach the agent.",
   "type": "module",
   "keywords": [

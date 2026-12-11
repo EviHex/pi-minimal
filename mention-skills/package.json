@@ -1,6 +1,6 @@
 {
   "name": "@pi-minimal/mention-skills",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Mention skills and prompt templates mid-sentence with $, just like @ for files. Fuzzy autocomplete keeps prompts clean, and the agent reads the file only when you actually invoke it.",
   "type": "module",
   "keywords": [
