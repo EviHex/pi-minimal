@@ -10,6 +10,7 @@ Small, single-purpose pi extensions. Each subfolder is an npm workspace package
 - `nested-agent-md/` — subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.
 - `plan-mode/` — `/plan` toggles a read-only instruction in the system prompt.
 - `polyglot/` — `/lang` selects a saved language reminder, with tag completion.
+- `rewind/` — `/rewind` jumps back along the current conversation branch without tree clutter.
 - `subagents/` — `subagent` tool and `/sa`: conversation forks that reuse the prompt cache.
 - `todo/` — `todo` tool and `/todo`: declarative todo list widget persisted to the session branch.
 

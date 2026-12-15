@@ -1,0 +1,53 @@
+{
+  "name": "@pi-minimal/rewind",
+  "version": "0.1.0",
+  "description": "Rewind along the current conversation branch without tree clutter. /rewind shows only the active path flush-left, keeping /tree untouched for full branch navigation.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "rewind",
+    "undo",
+    "rollback",
+    "checkpoint",
+    "time-travel",
+    "tree",
+    "branch",
+    "active-branch",
+    "current-branch",
+    "history",
+    "session",
+    "navigation"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.7.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "check": "tsc -p . && node --test test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EviHex/pi-minimal.git",
+    "directory": "rewind"
+  },
+  "license": "MIT",
+  "files": [
+    "index.ts",
+    "branch.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -18,6 +18,7 @@ Extensions with an `npm:` command are published. The rest are in development and
 | [`nested-agent-md`](./nested-agent-md) | Subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.           | `pi install npm:@pi-minimal/nested-agent-md` |
 | [`plan-mode`](./plan-mode)             | `/plan` toggles a read-only instruction in the system prompt.                   | `pi install npm:@pi-minimal/plan-mode`       |
 | [`polyglot`](./polyglot)               | `/lang` selects a saved language reminder.                                      | From source (not yet published)              |
+| [`rewind`](./rewind)                   | `/rewind` jumps back along the current branch without tree clutter.             | `pi install npm:@pi-minimal/rewind`          |
 | [`subagents`](./subagents)             | Sub-agents that fork the conversation and reuse its prompt cache.               | From source (not yet published)              |
 | [`todo`](./todo)                       | `todo` tool and `/todo`: a todo list widget the agent keeps up to date.         | From source (not yet published)              |
 
