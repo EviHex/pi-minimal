@@ -14,11 +14,8 @@ The side thread snapshots your current conversation and uses the exact same mode
 
 ## Install
 
-Not on npm yet. Install from source:
-
 ```sh
-git clone https://github.com/EviHex/pi-minimal
-pi install ./pi-minimal/btw
+pi install npm:@pi-minimal/btw
 ```
 
 ## Usage
