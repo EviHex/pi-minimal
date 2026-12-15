@@ -8,6 +8,15 @@ import { buildBranchTree, isNoOpTarget } from "./branch.ts";
 
 type NavigateOptions = NonNullable<Parameters<ExtensionCommandContext["navigateTree"]>[1]>;
 type FilterMode = NonNullable<ConstructorParameters<typeof TreeSelectorComponent>[7]>;
+type KeyId = Parameters<ExtensionAPI["registerShortcut"]>[0];
+
+export function loadShortcut(pi: ExtensionAPI): KeyId | undefined {
+	const file = pi.getSettings() as {
+		"pi-minimal"?: { rewind?: { keyboardShortcut?: unknown } };
+	};
+	const key = file["pi-minimal"]?.rewind?.keyboardShortcut;
+	return typeof key === "string" && key.trim().length > 0 ? (key.trim() as KeyId) : undefined;
+}
 
 export type EntryPicker = (
 	pi: ExtensionAPI,
@@ -141,5 +150,21 @@ export default function (pi: ExtensionAPI) {
 	pi.registerCommand("rewind", {
 		description: "Rewind along the current conversation branch",
 		handler: async (_args, ctx) => runRewind(pi, ctx),
+	});
+
+	pi.on("session_start", () => {
+		const shortcut = loadShortcut(pi);
+		if (!shortcut) return;
+		pi.registerShortcut(shortcut, {
+			description: "Rewind along the current conversation branch",
+			handler: (ctx) => {
+				if (!ctx.hasUI || ctx.mode !== "tui") return;
+				if (!ctx.isIdle()) {
+					ctx.ui.notify("wait for the current response or compaction to finish before rewinding", "warning");
+					return;
+				}
+				pi.sendUserMessage("/rewind", { expandPromptTemplates: true });
+			},
+		});
 	});
 }

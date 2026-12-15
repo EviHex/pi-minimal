@@ -6,7 +6,7 @@
 
 - Uses only public Pi APIs (`getBranch()`, `getTree()`, `setLabel()`, `TreeSelectorComponent`, `copyToClipboard`, `ctx.ui.custom()`, `ctx.navigateTree()`). No monkey-patching.
 - `buildBranchTree()` chains the linear entries into a single-child `SessionTreeNode[]` while preserving `label` and `labelTimestamp` from `getTree()`, so `TreeSelectorComponent` naturally renders at indent 0 with no connectors or gutters.
-- No custom settings: reads Pi's native `treeFilterMode` and `branchSummary.skipPrompt` directly.
+- Reads Pi's native `treeFilterMode` and `branchSummary.skipPrompt` directly; only optional custom setting is `"pi-minimal".rewind.keyboardShortcut` (unset by default, registered on `session_start`, dispatches `/rewind` via `pi.sendUserMessage("/rewind", { expandPromptTemplates: true })`).
 - Refuses to run when `!ctx.isIdle()` (streaming or compacting) instead of aborting the active run.
 - Known limits:
   - Only runs in TUI mode (`ctx.hasUI && ctx.mode === "tui"`).

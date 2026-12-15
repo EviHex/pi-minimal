@@ -7,7 +7,7 @@ import type {
 	SessionTreeNode,
 } from "@earendil-works/pi-coding-agent";
 import { buildBranchTree, isNoOpTarget } from "./branch.ts";
-import { type EntryPicker, runRewind } from "./index.ts";
+import { type EntryPicker, loadShortcut, runRewind } from "./index.ts";
 
 function fakeMessage(
 	id: string,
@@ -100,6 +100,21 @@ describe("isNoOpTarget", () => {
 	it("allows selecting any earlier ancestor", () => {
 		const earlier = fakeMessage("a1", "u1", "assistant");
 		assert.equal(isNoOpTarget("a1", "a2", earlier), false);
+	});
+});
+
+describe("loadShortcut", () => {
+	it("returns undefined when unconfigured or blank", () => {
+		assert.equal(loadShortcut(fakePi({})), undefined);
+		assert.equal(loadShortcut(fakePi({ "pi-minimal": { rewind: { keyboardShortcut: "   " } } })), undefined);
+		assert.equal(loadShortcut(fakePi({ "pi-minimal": { rewind: { keyboardShortcut: 123 } } })), undefined);
+	});
+
+	it("returns trimmed shortcut under pi-minimal.rewind", () => {
+		assert.equal(
+			loadShortcut(fakePi({ "pi-minimal": { rewind: { keyboardShortcut: " ctrl+r " } } })),
+			"ctrl+r",
+		);
 	});
 });
 

@@ -20,4 +20,20 @@ pi install npm:@pi-minimal/rewind
 
 ## Settings
 
-None. `/rewind` follows Pi's native `treeFilterMode` and `branchSummary.skipPrompt` settings (configure via `/settings` to take effect immediately, or edit `settings.json` and `/reload`).
+`/rewind` follows Pi's native `treeFilterMode` and `branchSummary.skipPrompt` settings (configure via `/settings` to take effect immediately, or edit `settings.json` and `/reload`).
+
+Optional shortcut under `"pi-minimal"."rewind"` in `~/.pi/agent/settings.json` or `.pi/settings.json` (merge keys, do not overwrite; applies after `/reload`):
+
+| Key                | Type     | Default | Meaning                                                |
+| ------------------ | -------- | ------- | ------------------------------------------------------ |
+| `keyboardShortcut` | `string` | unset   | Optional shortcut (e.g. `"ctrl+r"`) to open `/rewind`. |
+
+```json
+{
+  "pi-minimal": {
+    "rewind": {
+      "keyboardShortcut": "ctrl+r"
+    }
+  }
+}
+```
