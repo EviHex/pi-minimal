@@ -15,6 +15,7 @@ Extensions with an `npm:` command are published. The rest are in development and
 | [`bash-timeout`](./bash-timeout)       | Default (60s) and max (1800s) timeout for `bash` and `powershell` tools.        | From source (not yet published)              |
 | [`btw`](./btw)                         | `/btw` asks a side question that reuses the prompt cache and is not saved.      | `pi install npm:@pi-minimal/btw`             |
 | [`dynamic-prompt`](./dynamic-prompt)   | Adds a prompt file to the system prompt only when its rule matches.             | `pi install npm:@pi-minimal/dynamic-prompt`  |
+| [`mcp-auto-auth`](./mcp-auto-auth)     | Signs in sequentially to OAuth MCP servers on startup, plus `/mcp-auth-all`.    | From source (not yet published)              |
 | [`mention-skills`](./mention-skills)   | `$` autocompletes skills and prompt templates. The agent gets their file paths. | `pi install npm:@pi-minimal/mention-skills`  |
 | [`nested-agent-md`](./nested-agent-md) | Subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.           | `pi install npm:@pi-minimal/nested-agent-md` |
 | [`plan-mode`](./plan-mode)             | `/plan` toggles a read-only instruction in the system prompt.                   | `pi install npm:@pi-minimal/plan-mode`       |

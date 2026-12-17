@@ -7,6 +7,7 @@ Small, single-purpose pi extensions. Each subfolder is an npm workspace package
 - `bash-timeout/` — default (60s) and max (1800s) timeout for `bash` and `powershell` tools.
 - `btw/` — `/btw` asks a side question that reuses the prompt cache and is not saved.
 - `dynamic-prompt/` — adds a prompt file to the system prompt only when its rule matches.
+- `mcp-auto-auth/` — signs in sequentially to OAuth MCP servers on startup, plus `/mcp-auth-all`.
 - `mention-skills/` — `$` autocompletes skills and prompt templates; the agent gets file paths.
 - `nested-agent-md/` — subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.
 - `plan-mode/` — `/plan` toggles a read-only instruction in the system prompt.

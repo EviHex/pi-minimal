@@ -1,0 +1,47 @@
+{
+  "name": "@pi-minimal/mcp-auto-auth",
+  "version": "0.1.0",
+  "description": "Automatically sign in sequentially to OAuth MCP servers on session startup, with /mcp-auth-all to re-run anytime. Zero upfront context cost.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "mcp",
+    "oauth",
+    "auth",
+    "login",
+    "startup",
+    "minimal"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.4.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "check": "tsc -p . && node --test test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EviHex/pi-minimal.git",
+    "directory": "mcp-auto-auth"
+  },
+  "license": "MIT",
+  "files": [
+    "index.ts",
+    "auth.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
