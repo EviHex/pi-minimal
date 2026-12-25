@@ -12,6 +12,7 @@ Extensions with an `npm:` command are published. The rest are in development and
 
 | Package                                | What it does                                                                    | Install                                      |
 | -------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| [`bash-timeout`](./bash-timeout)       | Default (60s) and max (1800s) timeout for `bash` and `powershell` tools.        | From source (not yet published)              |
 | [`btw`](./btw)                         | `/btw` asks a side question that reuses the prompt cache and is not saved.      | `pi install npm:@pi-minimal/btw`             |
 | [`dynamic-prompt`](./dynamic-prompt)   | Adds a prompt file to the system prompt only when its rule matches.             | `pi install npm:@pi-minimal/dynamic-prompt`  |
 | [`mention-skills`](./mention-skills)   | `$` autocompletes skills and prompt templates. The agent gets their file paths. | `pi install npm:@pi-minimal/mention-skills`  |

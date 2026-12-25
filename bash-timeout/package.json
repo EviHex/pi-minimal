@@ -1,0 +1,51 @@
+{
+  "name": "@pi-minimal/bash-timeout",
+  "version": "0.1.0",
+  "description": "Default (60s) and max (1800s) timeout for pi's bash and powershell tools, so hung commands never stall a session. Pure hooks, zero upfront context cost.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "bash",
+    "powershell",
+    "shell",
+    "timeout",
+    "hang",
+    "guardrail",
+    "safety",
+    "minimal"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "^1.4.0",
+    "@earendil-works/pi-coding-agent": "^1.4.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "check": "tsc -p . && node --test test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EviHex/pi-minimal.git",
+    "directory": "bash-timeout"
+  },
+  "license": "MIT",
+  "files": [
+    "index.ts",
+    "resolve.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

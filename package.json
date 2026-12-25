@@ -2,6 +2,7 @@
   "name": "pi-minimal",
   "private": true,
   "workspaces": [
+    "bash-timeout",
     "btw",
     "dynamic-prompt",
     "mention-skills",

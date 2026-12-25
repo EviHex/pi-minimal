@@ -4,6 +4,7 @@ Small, single-purpose pi extensions. Each subfolder is an npm workspace package
 (`@pi-minimal/<name>`) with its own `package.json`, `AGENTS.md`, `tsconfig.json`, and
 `npm run check`. Run `npm run check` at the root (or `npm run check -w <name>`).
 
+- `bash-timeout/` — default (60s) and max (1800s) timeout for `bash` and `powershell` tools.
 - `btw/` — `/btw` asks a side question that reuses the prompt cache and is not saved.
 - `dynamic-prompt/` — adds a prompt file to the system prompt only when its rule matches.
 - `mention-skills/` — `$` autocompletes skills and prompt templates; the agent gets file paths.
