@@ -109,7 +109,7 @@ export default function (pi: ExtensionAPI) {
 		ctx.ui.custom<void>((tui, theme, _kb, done) => {
 			const file = join(getAgentDir(), "settings.json");
 			const onOff = (on: boolean) => (on ? "on" : "off");
-			const list = new SettingsList(
+			const list: SettingsList = new SettingsList(
 				[
 					{
 						id: "defaultMinimized",
@@ -143,12 +143,19 @@ export default function (pi: ExtensionAPI) {
 				5,
 				getSettingsListTheme(),
 				(id, value) => {
+					const prev =
+						id === "reminderInterval"
+							? settings.reminderInterval ? String(settings.reminderInterval) : "off"
+							: id === "guidelines"
+								? typeof settings.guidelines === "string" ? settings.guidelines : "custom"
+								: onOff(settings[id as "defaultMinimized" | "hideCompletedOnNextTurn"]);
 					const patch: Partial<TodoSettings> =
 						id === "reminderInterval" ? { reminderInterval: value === "off" ? 0 : Number(value) } : id === "guidelines" ? { guidelines: value as GuidelinesSetting } : { [id]: value === "on" };
-					settings = { ...settings, ...patch };
 					try {
 						writeTodoSettings(file, patch);
+						settings = { ...settings, ...patch };
 					} catch (error) {
+						list.updateValue(id, prev);
 						ctx.ui.notify(`Settings not saved: ${(error as Error).message}`, "error");
 					}
 				},

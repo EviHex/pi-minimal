@@ -50,7 +50,8 @@ inactive. See `README.md` for users.
 - Groups: children sharing `group` wake the agent once, when the last one ends (`deliverLater`
   sets `triggerTurn: false` for the others).
 - Commands: `/sa` (alias `/subagents`) with `spawn`, `minimize` (`hide`), `settings`, plus
-  short aliases `/ss` (spawn) and `/sh` (hide/minimize). Settings are `fields` (default: `model`,
+  short aliases `/ss` (spawn), `/subtask` (forked spawn with current model/thinking, raw task),
+  and `/sh` (hide/minimize). Settings are `fields` (default: `model`,
   `activity`, `tools`, `elapsed` — minimal by default; extra columns opt-in), `allowNested`
   (children may spawn), `guidelines` and `guidelinesOverride` (below), `finished`, `colors`
   and `colorOverrides`, written by `/sa settings` (all but `colorOverrides`) under
@@ -174,6 +175,8 @@ inactive. See `README.md` for users.
 - `ui.ts` — widget lines and colours (`Paint`), `finished` and colour parsing, settings writer, `statusReport`, `resultView` (tool result and result messages).
 - `prompts.ts` — `LEVELS`, `parseGuidelines`, `subagentsSection`, tool descriptions, child prompt, `/sa spawn` note.
 - `test.ts` — `node:test`; children are `node -e` scripts that print JSONL like pi.
+- `README.md` — usage, commands, and settings (single source).
+- `package.json` — `pi` manifest and package metadata.
 
 ## Checks
 

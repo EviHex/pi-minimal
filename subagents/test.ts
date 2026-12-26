@@ -911,17 +911,104 @@ test("before_agent_start sets user_subagent_guidelines only when guidelinesOverr
 	assert.match(offWithOverride.user_subagent_guidelines ?? "", /Only use sub-agents for tests\./);
 });
 
-test("registers /ss and /sh shortcuts alongside /subagents and /sa", async () => {
+test("registers /ss, /subtask and /sh shortcuts alongside /subagents and /sa", async () => {
 	const commands: Record<string, { handler: (args: string, ctx: unknown) => Promise<void> }> = {};
 	const pi = new Proxy({}, {
 		get: (_t, key) => (key === "registerCommand" ? (name: string, spec: never) => (commands[name] = spec) : key === "events" ? { emit() {} } : () => {}),
 	});
 	(await import("./index.ts")).default(pi as never);
-	assert.deepEqual(Object.keys(commands).sort(), ["sa", "sh", "ss", "subagents"]);
+	assert.deepEqual(Object.keys(commands).sort(), ["sa", "sh", "ss", "subagents", "subtask"]);
 	const notes: string[] = [];
 	const ctx = { ui: { notify: (msg: string) => notes.push(msg) } };
 	await commands.sh.handler("", ctx);
 	await commands.ss.handler("", ctx);
+	await commands.subtask.handler("   ", ctx);
 	assert.match(notes[0], /No sub-agent to show/);
 	assert.match(notes[1], /Usage: \/ss/);
+	assert.match(notes[2], /Usage: \/subtask/);
+});
+
+test("/subtask spawns a forked background sub-agent with the current model and thinking level, passing flags verbatim as task", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "sa-subtask-"));
+	const fakePi = join(dir, "fake-pi.mjs");
+	const argsOut = join(dir, "args.json");
+	writeFileSync(
+		fakePi,
+		`import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(argsOut)}, JSON.stringify(process.argv.slice(2)));
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", () => {
+	process.stdout.write(JSON.stringify({ type: "agent_settled" }) + "\\n");
+});
+`,
+	);
+	const commands: Record<string, { handler: (args: string, ctx: unknown) => Promise<void> }> = {};
+	const handlers: Record<string, (event: unknown, ctx: unknown) => void> = {};
+	const appended: unknown[] = [];
+	const sent: { message: { content: string }; opts: unknown }[] = [];
+	let resolveResult!: () => void;
+	const resultDelivered = new Promise<void>((r) => (resolveResult = r));
+	const pi = new Proxy({}, {
+		get: (_t, key) => {
+			if (key === "registerCommand") return (name: string, spec: never) => (commands[name] = spec);
+			if (key === "on") return (ev: string, fn: never) => (handlers[ev] = fn);
+			if (key === "getThinkingLevel") return () => "high";
+			if (key === "appendEntry") return (_type: string, data: unknown) => appended.push(data);
+			if (key === "sendMessage") {
+				return (message: { content: string }, opts: unknown) => {
+					sent.push({ message, opts });
+					if (sent.length === 2) resolveResult();
+				};
+			}
+			if (key === "events") return { emit() {} };
+			return () => {};
+		},
+	});
+	(await import("./index.ts")).default(pi as never);
+
+	const parentSession = join(dir, "parent.jsonl");
+	const header = { type: "session", version: 3, id: "parent", timestamp: "t", cwd: dir };
+	const parentBranch = branch(user("u1"));
+	const ctx = {
+		cwd: dir,
+		hasUI: false,
+		model: { provider: "anthropic", id: "claude-sonnet-4", contextWindow: 200_000 },
+		modelRegistry: { getAvailable: () => [], getAll: () => [] },
+		sessionManager: {
+			getSessionFile: () => parentSession,
+			getHeader: () => header,
+			getBranch: () => parentBranch,
+			getSessionName: () => undefined,
+		},
+		ui: { notify: (msg: string) => { throw new Error(`unexpected notify: ${msg}`); } },
+	};
+
+	const origArgv1 = process.argv[1];
+	process.argv[1] = fakePi;
+	try {
+		await commands.subtask.handler("  --fresh --model foo check auth  ", ctx);
+		await resultDelivered;
+	} finally {
+		process.argv[1] = origArgv1;
+		handlers.session_shutdown?.({}, ctx);
+	}
+
+	const cliArgs = JSON.parse(readFileSync(argsOut, "utf8")) as string[];
+	const sessionIdx = cliArgs.indexOf("--session");
+	assert.notEqual(sessionIdx, -1);
+	const childFile = cliArgs[sessionIdx + 1];
+	assert.equal(cliArgs[cliArgs.indexOf("--provider") + 1], "anthropic");
+	assert.equal(cliArgs[cliArgs.indexOf("--model") + 1], "claude-sonnet-4");
+	assert.equal(cliArgs[cliArgs.indexOf("--thinking") + 1], "high");
+
+	const childLines = readFileSync(childFile, "utf8").trimEnd().split("\n").map((l) => JSON.parse(l));
+	assert.equal(childLines.length, 2); // header + forked u1 entry
+	assert.equal(childLines[1].id, "u1");
+
+	const rec = appended[0] as { task: string; model: string; thinking: string };
+	assert.equal(rec.task, "--fresh --model foo check auth");
+	assert.equal(rec.model, "anthropic/claude-sonnet-4");
+	assert.equal(rec.thinking, "high");
+	assert.match(sent[0].message.content, /a fork of this conversation/);
+	assert.match(sent[0].message.content, /--fresh --model foo check auth/);
 });

@@ -22,24 +22,22 @@ While sub-agents run, a live tree sits above your editor so you can see what eac
 - **Fork, fresh, or resume:** The agent calls `subagent` to fork this conversation by default. Pass `fresh: true` for a clean, unbiased context, or `resume: <id>` to pick up a finished, failed, or stopped sub-agent right where it left off. Override `model` (`provider/id` or `id`), `thinking` (`off` to `max`), a short `label`, or a shared `group`.
 - **Background by default:** Top-level sub-agents return immediately so you can keep working with the main agent. When one finishes, its report wakes the agent automatically—or once for the whole batch when several share a `group`. Pass `wait: true` to block instead.
 - **Inspect, steer, or stop on demand:** When you ask, the agent can peek at a running sub-agent with `subagent_status`, nudge it mid-run with `subagent_steer`, or halt it cleanly with `subagent_stop` (no surprise wake-up; you can resume it later).
-- **Spawn them yourself:** Run `/ss <task>` (or `/sa spawn ...`) with Tab completion for `--fresh`, `--model`, and `--thinking`. The main agent sees what you kicked off and gets woken up when the result lands.
+- **Spawn them yourself:** Run `/subtask <task>` for a quick forked sub-agent with the current model and thinking level, or `/ss <task>` (`/sa spawn ...`) with Tab completion for `--fresh`, `--model`, and `--thinking`. The main agent sees what you kicked off and gets woken up when the result lands.
 - **Nested & resilient:** Sub-agents can spawn their own sub-agents (up to 3 levels deep, configurable via `allowNested`). Background sub-agents keep running across `/compact` and `/reload`. Press `Escape` while the main agent is working to stop everything at once.
 
 ## Install
 
-Not on npm yet. Clone the repo and install from the folder:
-
 ```sh
-git clone https://github.com/EviHex/pi-minimal
-pi install ./pi-minimal/subagents
+pi install npm:@pi-minimal/subagents
 ```
 
 Remove other sub-agent extensions first: two tools named `subagent` will conflict.
 
 ## Commands
 
-All commands work under `/subagents` or `/sa`, with quick aliases `/ss` and `/sh`:
+All commands work under `/subagents` or `/sa`, with quick aliases `/subtask`, `/ss`, and `/sh`:
 
+- `/subtask <task>`: start a forked background sub-agent with the current model and thinking level (no flag parsing; the entire argument is the task).
 - `/ss [--fresh] [--model <provider/id>] [--thinking <level>] <task>` (or `/sa spawn ...`): start a background sub-agent with Tab completion for flags, models, and thinking levels.
 - `/sh` (or `/sa hide`, `/sa minimize`): toggle the widget between the full tree and a compact one-line summary.
 - `/sa settings`: open an interactive menu for `usage guidelines` (with a live preview of the prompt line), `guidelines override` (opens an editor; blank clears, `Esc` cancels), `allowNested`, `finished`, `colors`, and widget `fields`. Saves to `~/.pi/agent/settings.json` under `"pi-minimal"."subagents"` (a project `.pi/settings.json` still overrides it there; malformed files are left untouched with an error).

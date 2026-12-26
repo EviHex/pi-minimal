@@ -19,7 +19,10 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	// Read at session_start: settings are not available while the extension loads.
-	pi.on("session_start", () => {
+	pi.on("session_start", (_event, ctx) => {
+		on = false;
+		used = false;
+		if (ctx.hasUI) ctx.ui.setStatus("plan-mode", undefined);
 		const { keyboardShortcut } = loadSettings(pi);
 		pi.registerShortcut(keyboardShortcut, { description: "Toggle plan mode", handler: togglePlanMode });
 	});

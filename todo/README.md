@@ -19,11 +19,8 @@ See what the agent is working on at a glance. The agent sends its full task list
 
 ## Install
 
-Not on npm yet. Clone the repo and install from the folder:
-
 ```sh
-git clone https://github.com/EviHex/pi-minimal
-pi install ./pi-minimal/todo
+pi install npm:@pi-minimal/todo
 ```
 
 Remove other extensions that register a `todo` tool first: two tools with the same name will conflict.
@@ -36,7 +33,7 @@ Remove other extensions that register a `todo` tool first: two tools with the sa
 
 ## Settings
 
-Put settings in `~/.pi/agent/settings.json` (global) or `.pi/settings.json` (project), under `"pi-minimal"."todo"`. Merge your keys—do not overwrite the file. Settings are read at session start (run `/reload` after editing the file); `guidelines` is read when the extension loads and also needs `/reload`.
+Put settings in `~/.pi/agent/settings.json` (global) or `.pi/settings.json` (project), under `"pi-minimal"."todo"`. Merge your keys—do not overwrite the file. File edits are read at session start (run `/reload` after editing); in `/todo settings`, `hideCompletedOnNextTurn` and `reminderInterval` apply immediately, `defaultMinimized` applies to new sessions (or after `/reload`), and `guidelines` always needs `/reload` (read at extension load).
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |

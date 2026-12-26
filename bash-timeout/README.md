@@ -12,11 +12,8 @@ Works with any underlying shell (`zsh`, `bash`, etc.) because it intercepts pi's
 
 ## Install
 
-Not on npm yet. Clone the repository and install from source:
-
-```bash
-git clone https://github.com/EviHex/pi-minimal.git
-pi install ./pi-minimal/bash-timeout
+```sh
+pi install npm:@pi-minimal/bash-timeout
 ```
 
 ## Settings

@@ -19,8 +19,7 @@ may now make changes. That is all.
   so ON takes effect immediately; OFF stops the reminder at once.
 - Static prompt size (measured): ON section 776 chars (~195 tokens), OFF line 48 chars (~12 tokens),
   per-request reminder 85 chars (~22 tokens, not cached, only while ON).
-- Tests: `loadSettings` only (fake pi). Wiring in `index.ts` (command, shortcut, hooks) has no
-  automated test; real-pi smoke test: not done.
+- Tests: `loadSettings` and `session_start` state reset (fake pi) in `test.ts`; real-pi smoke test: not done.
 - Next steps if needed (not done yet): block `edit`/`write` in a `tool_call` hook,
   a read-only bash allowlist, a `sandbox-exec` sandbox.
 
@@ -30,4 +29,5 @@ may now make changes. That is all.
 - `index.ts` — the extension: `/plan` command, shortcut, prompt injection.
 - `prompts.ts` — the ON/OFF prompt texts.
 - `settings.ts` — settings type, defaults, `loadSettings()`.
+- `README.md` — usage and settings (single source).
 - `package.json` — `pi` manifest and package metadata.

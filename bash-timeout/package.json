@@ -10,10 +10,13 @@
     "powershell",
     "shell",
     "timeout",
+    "command-timeout",
+    "default-timeout",
+    "max-timeout",
+    "tool-timeout",
     "hang",
     "guardrail",
-    "safety",
-    "minimal"
+    "safety"
   ],
   "pi": {
     "extensions": [

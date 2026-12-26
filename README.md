@@ -8,21 +8,19 @@ Each package does one thing, works with sane defaults, and costs little context.
 
 ## Extensions
 
-Extensions with an `npm:` command are published. The rest are in development and can be installed from source or forked.
-
 | Package                                | What it does                                                                    | Install                                      |
 | -------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
-| [`bash-timeout`](./bash-timeout)       | Default (60s) and max (1800s) timeout for `bash` and `powershell` tools.        | From source (not yet published)              |
+| [`bash-timeout`](./bash-timeout)       | Default (60s) and max (1800s) timeout for `bash` and `powershell` tools.        | `pi install npm:@pi-minimal/bash-timeout`    |
 | [`btw`](./btw)                         | `/btw` asks a side question that reuses the prompt cache and is not saved.      | `pi install npm:@pi-minimal/btw`             |
 | [`dynamic-prompt`](./dynamic-prompt)   | Adds a prompt file to the system prompt only when its rule matches.             | `pi install npm:@pi-minimal/dynamic-prompt`  |
-| [`mcp-auto-auth`](./mcp-auto-auth)     | Signs in sequentially to OAuth MCP servers on startup, plus `/mcp-auth-all`.    | From source (not yet published)              |
+| [`mcp-auto-auth`](./mcp-auto-auth)     | Signs in sequentially to OAuth MCP servers on startup, plus `/mcp-auth-all`.    | `pi install npm:@pi-minimal/mcp-auto-auth`   |
 | [`mention-skills`](./mention-skills)   | `$` autocompletes skills and prompt templates. The agent gets their file paths. | `pi install npm:@pi-minimal/mention-skills`  |
 | [`nested-agent-md`](./nested-agent-md) | Subdirectory `AGENTS.md`/`CLAUDE.md` reach the agent on first access.           | `pi install npm:@pi-minimal/nested-agent-md` |
 | [`plan-mode`](./plan-mode)             | `/plan` toggles a read-only instruction in the system prompt.                   | `pi install npm:@pi-minimal/plan-mode`       |
-| [`polyglot`](./polyglot)               | `/lang` selects a saved language reminder.                                      | From source (not yet published)              |
+| [`polyglot`](./polyglot)               | `/lang` selects a saved language reminder.                                      | `pi install npm:@pi-minimal/polyglot`        |
 | [`rewind`](./rewind)                   | `/rewind` jumps back along the current branch without tree clutter.             | `pi install npm:@pi-minimal/rewind`          |
-| [`subagents`](./subagents)             | Sub-agents that fork the conversation and reuse its prompt cache.               | From source (not yet published)              |
-| [`todo`](./todo)                       | `todo` tool and `/todo`: a todo list widget the agent keeps up to date.         | From source (not yet published)              |
+| [`subagents`](./subagents)             | Sub-agents that fork the conversation and reuse its prompt cache.               | `pi install npm:@pi-minimal/subagents`       |
+| [`todo`](./todo)                       | `todo` tool and `/todo`: a todo list widget the agent keeps up to date.         | `pi install npm:@pi-minimal/todo`            |
 
 To try one without installing it: `pi -e npm:@pi-minimal/<extension-name>`.
 

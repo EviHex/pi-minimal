@@ -59,4 +59,5 @@ system prompt (section `dynamic_prompt_<file name or name>`). See `README.md` fo
 - `index.ts` — the extension (pi wiring, config reading).
 - `evaluate.ts` — pure logic: `enabledMcpServers`, `evaluateRules` (rules to sections + errors).
 - `test.ts` — `node:test` tests of `evaluate.ts`; run by `npm run check`.
+- `README.md` — usage and rule format (single source).
 - `package.json` — `pi` manifest and package metadata.

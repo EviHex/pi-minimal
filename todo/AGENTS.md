@@ -17,12 +17,7 @@ the branch on `session_start`, `session_compact` and `session_tree`. See `README
   tail, so earlier messages (the cached prefix) do not change.
 - Reminder: a counter of tool results (not nested calls) since the last `todo` call; at
   `reminderInterval` one text block is appended to the result. Only the tail changes.
-- Static prompt text is two short lines: it is part of every request. `guidelines` setting
-  (`resolveGuidelines`): preset `default`/`always`/`off`, or a custom array. It is read at
-  extension load (`pi.getSettings()` throws before bind, so `index.ts` reads the global and
-  project `settings.json` files itself) and pi reads `promptGuidelines` from the tool
-  definition when it builds the tool registry, so it is fixed per load: a change needs
-  `/reload`. Never change it mid-session (prompt cache).
+- Static prompt text (measured at `default`): `TOOL_DESCRIPTION` (154 chars) + `PROMPT_SNIPPET` (54 chars) + two `promptGuidelines` lines (306 chars) ≈ 514 chars (~130 tokens, plus parameter schema); `always` adds ~78 chars (~20 tokens), `off` drops the guidelines. `guidelines` setting (`resolveGuidelines`): preset `default`/`always`/`off`, or a custom array. It is read at extension load (`pi.getSettings()` throws before bind, so `index.ts` reads the global and project `settings.json` files itself) and pi reads `promptGuidelines` from the tool definition when it builds the tool registry, so it is fixed per load: a change needs `/reload`. Never change it mid-session (prompt cache).
 - Settings are written only by `/todo settings` (`writeTodoSettings`, merging under
   `"pi-minimal"."todo"` in the global `settings.json`); everything else only reads them.
 
@@ -32,6 +27,8 @@ the branch on `session_start`, `session_compact` and `session_tree`. See `README
 - `prompts.ts` — tool text, guidelines, clear notice, reminder, `/todo` completions.
 - `index.ts` — tool, command, widget, events (checked by hand, not by tests).
 - `test.ts` — `node:test` for `core.ts` and `prompts.ts`.
+- `README.md` — usage and settings (single source).
+- `package.json` — `pi` manifest and package metadata.
 
 ## Checks
 

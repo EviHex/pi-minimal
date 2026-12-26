@@ -1,13 +1,14 @@
 {
   "name": "@pi-minimal/subagents",
-  "version": "0.1.2",
-  "description": "Run background sub-agents that fork your conversation and hit the prompt cache, so you pay only for the new task. Adds the `subagent` tool, parallel groups, and `/sa` to spawn, track, and configure them in a live widget.",
+  "version": "0.2.0",
+  "description": "Run background sub-agents that fork your conversation and hit the prompt cache, so you pay only for the new task. Adds the subagent tool, parallel groups, and /sa to spawn, track, and configure them in a live widget.",
   "type": "module",
   "keywords": [
     "pi-package",
     "pi-extension",
     "subagents",
     "sub-agents",
+    "subtask",
     "multi-agent",
     "delegation",
     "parallel",

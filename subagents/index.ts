@@ -510,16 +510,26 @@ export default function (pi: ExtensionAPI) {
 		if (!visibleChildren(children, dismissed, finished).length) ctx.ui.notify("No sub-agent to show.", "info");
 	};
 
-	const runSpawn = (argText: string, ctx: ExtensionContext) => {
-		const { fresh, model, thinking, task } = parseSpawnArgs(argText);
-		if (!task) return ctx.ui.notify("Usage: /ss [--fresh] [--model <provider/id>] [--thinking <level>] <task>", "warning");
+	const spawnBackground = (task: string, ctx: ExtensionContext, opts: { fresh?: boolean; model?: string; thinking?: string } = {}) => {
 		try {
-			const child = launch(task, ctx, { fresh, model, thinking });
+			const child = launch(task, ctx, opts);
 			deliverLater(child);
-			pi.sendMessage({ customType: "subagent", content: spawnNote(child.id, task, fresh), display: true }, { triggerTurn: false });
+			pi.sendMessage({ customType: "subagent", content: spawnNote(child.id, task, opts.fresh), display: true }, { triggerTurn: false });
 		} catch (error) {
 			ctx.ui.notify(`${(error as Error).message}`, "error");
 		}
+	};
+
+	const runSpawn = (argText: string, ctx: ExtensionContext) => {
+		const { fresh, model, thinking, task } = parseSpawnArgs(argText);
+		if (!task) return ctx.ui.notify("Usage: /ss [--fresh] [--model <provider/id>] [--thinking <level>] <task>", "warning");
+		spawnBackground(task, ctx, { fresh, model, thinking });
+	};
+
+	const runSubtask = (argText: string, ctx: ExtensionContext) => {
+		const task = argText.trim();
+		if (!task) return ctx.ui.notify("Usage: /subtask <task>", "warning");
+		spawnBackground(task, ctx);
 	};
 
 	const handleCommand = async (args: string, ctx: ExtensionContext) => {
@@ -541,6 +551,10 @@ export default function (pi: ExtensionAPI) {
 		description: "Start a background sub-agent (shortcut for /subagents spawn)",
 		getArgumentCompletions: (prefix: string) => spawnCompletions(prefix, session ? availableModels(session) : []),
 		handler: async (args, ctx) => runSpawn(args, ctx),
+	});
+	pi.registerCommand("subtask", {
+		description: "Start a forked background sub-agent with the current model and thinking level",
+		handler: async (args, ctx) => runSubtask(args, ctx),
 	});
 	pi.registerCommand("sh", {
 		description: "Toggle the sub-agents widget between full tree and one-line summary (shortcut for /subagents hide)",

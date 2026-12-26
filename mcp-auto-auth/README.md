@@ -20,11 +20,8 @@ Requires pi `>= 1.7.0`.
 
 ## Install
 
-Not on npm yet. Clone the repository and install from source:
-
-```bash
-git clone https://github.com/EviHex/pi-minimal.git
-pi install ./pi-minimal/mcp-auto-auth
+```sh
+pi install npm:@pi-minimal/mcp-auto-auth
 ```
 
 ## Settings

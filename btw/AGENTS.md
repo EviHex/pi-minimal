@@ -51,6 +51,8 @@ thread using `ctx.modelRegistry.streamSimple`. Nothing is written to the session
 - `side-question.ts` — pure: prompt, `settledConversation`, `sideUserMessage`, `keepSideAnswer`,
   `answerText`, `withImagesBlocked`, `sliceViewport`.
 - `test.ts` — `node:test` for `side-question.ts`.
+- `README.md` — usage and settings (single source).
+- `package.json` — `pi` manifest and package metadata.
 
 ## Checks
 

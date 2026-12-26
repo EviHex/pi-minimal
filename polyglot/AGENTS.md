@@ -26,4 +26,5 @@ whole system prompt: that can hide other extensions' sections from the model.
 - `index.ts` — loading, saved choice, command/completion and section injection.
 - `langs/*.md` — language instructions.
 - `check.mjs` — run by `npm run check` (after `tsc -p .`), using an already-installed Pi and temporary state in `os.tmpdir()`. Never installs dependencies or modifies user settings.
+- `README.md` — usage, built-in languages, and settings (single source).
 - `package.json` — scoped npm package and Pi manifest.

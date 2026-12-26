@@ -20,4 +20,5 @@
 - `index.ts` — `/rewind` command, inline selector wiring, summary prompt, and `navigateTree` call.
 - `branch.ts` — pure `buildBranchTree()` and `isNoOpTarget()` helpers.
 - `test.ts` — `node:test` unit tests (run by `npm run check`; not published).
+- `README.md` — usage and settings (single source).
 - `package.json` — `pi` manifest and package metadata.

@@ -7,9 +7,17 @@
     "pi-package",
     "pi-extension",
     "mcp",
+    "mcp-server",
     "oauth",
+    "oauth2",
     "auth",
-    "login"
+    "authentication",
+    "auto-auth",
+    "auto-login",
+    "login",
+    "sign-in",
+    "startup",
+    "token"
   ],
   "pi": {
     "extensions": [

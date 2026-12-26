@@ -19,11 +19,8 @@ It injects only its own `polyglot_language` system prompt section, so it plays n
 
 ## Install
 
-Not on npm yet. Clone the repo and install from the folder:
-
 ```sh
-git clone https://github.com/EviHex/pi-minimal
-pi install ./pi-minimal/polyglot
+pi install npm:@pi-minimal/polyglot
 ```
 
 ## Usage
