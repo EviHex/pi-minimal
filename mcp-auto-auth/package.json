@@ -9,9 +9,7 @@
     "mcp",
     "oauth",
     "auth",
-    "login",
-    "startup",
-    "minimal"
+    "login"
   ],
   "pi": {
     "extensions": [
@@ -19,10 +17,10 @@
     ]
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*"
+    "@earendil-works/pi-coding-agent": ">=1.7.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.4.0",
+    "@earendil-works/pi-coding-agent": "^1.7.0",
     "@types/node": "^24.0.0",
     "typescript": "^5.9.0"
   },
