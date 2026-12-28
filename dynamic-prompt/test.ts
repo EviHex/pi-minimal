@@ -129,3 +129,24 @@ test("rules: fileCache avoids re-reading prompt files across evaluations", () =>
 	writeFileSync(join(dir, "cached.md"), "v2");
 	assert.deepEqual(evaluateRules(rules, ctx, dir, cache).sections, { dynamic_prompt_cached: "v1" });
 });
+
+test("rules: dynamic text(context) renders from context, skips empty, and reports errors", () => {
+	const rules = [
+		{ name: "model", text: (c: RuleContext) => `using ${c.model?.provider}/${c.model?.id} (${c.model?.thinkingLevel})`, when: (c: RuleContext) => Boolean(c.model) },
+		{ name: "blank", text: () => "   ", when: () => true },
+		{ name: "boom", text: () => { throw new Error("bad text"); }, when: () => true },
+	];
+	const c1: RuleContext = {
+		...ctx,
+		model: { provider: "anthropic", id: "claude-sonnet", reasoning: true, contextWindow: 200_000, thinkingLevel: "medium" },
+	};
+	const r1 = evaluateRules(rules, c1, tmp());
+	assert.deepEqual(r1.sections, { dynamic_prompt_model: "using anthropic/claude-sonnet (medium)" });
+	assert.equal(r1.errors.length, 1);
+	assert.match(r1.errors[0], /^boom: bad text$/);
+
+	const c2: RuleContext = { ...c1, model: { ...c1.model!, thinkingLevel: "high" } };
+	assert.deepEqual(evaluateRules(rules, c2, tmp()).sections, {
+		dynamic_prompt_model: "using anthropic/claude-sonnet (high)",
+	});
+});

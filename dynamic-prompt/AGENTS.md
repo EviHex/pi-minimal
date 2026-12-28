@@ -1,8 +1,8 @@
 # @pi-minimal/dynamic-prompt
 
 Personal prompts with conditions. `~/.pi/agent/dynamic-prompt/rules.ts` exports
-`{ file | name+text, when }[]`; each prompt (a `.md` file, or an inline `text`) whose
-`when(c)` returns true is added to the
+`{ file | name+text, when }[]`; each prompt (a `.md` file, an inline `text` string, or a
+`text(c) => string` function) whose `when(c)` returns true is added to the
 system prompt (section `dynamic_prompt_<file name or name>`). See `README.md` for the format.
 
 ## Scope

@@ -34,6 +34,8 @@ export default [
 	{ file: "work.md", when: ({ session }) => session.cwd === work || session.cwd.startsWith(`${work}/`) },
 	// Short inline prompt (`name` becomes the section name; always active).
 	{ name: "sd", text: "Use `sd` instead of `sed`.", when: () => true },
+	// Dynamic inline prompt derived from the current context (updates on model/thinking changes).
+	{ name: "model", text: ({ model }) => `Active model: ${model!.provider}/${model!.id} (${model!.thinkingLevel}).`, when: ({ model }) => Boolean(model) },
 	// Only when a "github" MCP server is enabled.
 	{ name: "github", text: "Prefer the GitHub MCP over `gh`.", when: ({ agent }) => agent.mcpServers.includes("github") },
 	// Only when a tool is registered and interactive UI is available.

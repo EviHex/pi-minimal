@@ -33,8 +33,11 @@ export type RuleContext = {
 		readonly env: Readonly<NodeJS.ProcessEnv>;
 	};
 };
-// One entry of the array that rules.ts exports. The prompt is a markdown file or an inline text.
-export type Rule = { when: (context: RuleContext) => boolean } & ({ file: string } | { name: string; text: string });
+// One entry of the array that rules.ts exports. The prompt is a markdown file or an inline text (static or derived from context).
+export type Rule = { when: (context: RuleContext) => boolean } & (
+	| { file: string }
+	| { name: string; text: string | ((context: RuleContext) => string) }
+);
 
 // Names of enabled MCP servers: extension-registered ones merged with user and trusted project mcp.json.
 export function enabledMcpServers(
@@ -80,7 +83,10 @@ export function evaluateRules(
 		const label = "file" in rule ? rule.file : rule.name;
 		try {
 			if (!rule.when(context)) continue;
-			const [name, text] = "file" in rule ? [rule.file.replace(/\.md$/, ""), readPrompt(rule.file)] : [rule.name, rule.text];
+			const [name, text] =
+				"file" in rule
+					? [rule.file.replace(/\.md$/, ""), readPrompt(rule.file)]
+					: [rule.name, typeof rule.text === "function" ? rule.text(context) : rule.text];
 			if (!text.trim()) continue;
 			const key = `dynamic_prompt_${name}`;
 			if (key in sections) errors.push(`${label}: duplicate section ${key}; the last one wins`);
