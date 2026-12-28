@@ -4,6 +4,20 @@ import { basename } from "node:path";
 import type { JsonAgentSessionEvent } from "@earendil-works/pi-coding-agent";
 
 type Message = Extract<JsonAgentSessionEvent, { type: "message_end" }>["message"];
+export type Assistant = Extract<Message, { role: "assistant" }>;
+
+export interface ActiveTool {
+	id: string;
+	name: string;
+	args?: unknown;
+}
+
+/** Transient streaming state used only by the live inspector overlay. */
+export interface LiveState {
+	text?: string;
+	thinking?: string;
+	tools: ActiveTool[];
+}
 
 export type Status = "running" | "done" | "failed" | "stopped";
 
@@ -58,6 +72,8 @@ export interface Child {
 	children: ChildSnapshot[];
 	/** The messages it added after the fork (its task, its answers, tool results). */
 	messages: Message[];
+	/** Transient streaming text, thinking, and active tools (for live inspector only). */
+	live?: LiveState;
 	/** Its final text when done or stopped, the error when failed. */
 	output: string;
 	startedAt: number;
@@ -130,7 +146,15 @@ export function apply(child: Child, event: ChildEvent): boolean {
 		return true;
 	}
 	if (event.type === "message_update") {
-		const ev = event.assistantMessageEvent as { type?: string } | undefined;
+		const ev = event.assistantMessageEvent as { type?: string; delta?: string } | undefined;
+		if (ev?.type === "text_delta" && typeof ev.delta === "string" && ev.delta) {
+			child.live ??= { tools: [] };
+			child.live.text = (child.live.text ?? "") + ev.delta;
+		} else if (ev?.type === "thinking_delta" && typeof ev.delta === "string" && ev.delta) {
+			child.live ??= { tools: [] };
+			child.live.thinking = (child.live.thinking ?? "") + ev.delta;
+		}
+		// Only wake the parent widget when the activity phase changes; an open inspector polls at 120 ms.
 		const next = ev?.type === "text_delta" ? "writing" : ev?.type === "thinking_delta" ? "thinking" : undefined;
 		if (!next || child.activity === next) return false;
 		child.activity = next;
@@ -139,9 +163,18 @@ export function apply(child: Child, event: ChildEvent): boolean {
 	if (event.type === "tool_execution_start") {
 		child.activity = event.toolName;
 		child.tools++;
+		child.live ??= { tools: [] };
+		child.live.tools.push({ id: event.toolCallId, name: event.toolName, args: event.args });
 		return true;
 	}
+	if (event.type === "tool_execution_end") {
+		if (!child.live?.tools.length) return false;
+		const before = child.live.tools.length;
+		child.live.tools = child.live.tools.filter((t) => t.id !== event.toolCallId);
+		return child.live.tools.length !== before;
+	}
 	if (event.type !== "message_end" || !event.message || !["user", "assistant", "toolResult"].includes(event.message.role)) return false;
+	child.live = undefined;
 	child.messages.push(event.message);
 	if (isAssistant(event.message)) {
 		child.activity = "thinking";
@@ -169,7 +202,6 @@ const exitFailure = ({ code, signal, error, stderr }: Exit) => {
 	return `${code === null ? `killed by ${signal}` : `exit code ${code}`}${stderr.trim() ? `: ${stderr.trim()}` : ""}`;
 };
 
-type Assistant = Extract<Message, { role: "assistant" }>;
 const isAssistant = (message: Message | undefined): message is Assistant => message?.role === "assistant";
 const modelError = (last?: Assistant) => (last?.stopReason === "error" ? (last.errorMessage ?? "model error") : undefined);
 const textOf = (last: Assistant) => last.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n").trim();
@@ -295,6 +327,7 @@ export function startChild(
 			if (child.status !== "running") return;
 			Object.assign(child, outcome(child.messages, { code, signal, error, stderr }, stopping, rpcError));
 			child.activity = child.status;
+			child.live = undefined;
 			child.endedAt = Date.now();
 			notify();
 			resolve(child);

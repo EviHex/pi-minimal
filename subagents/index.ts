@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DynamicBorder, type ExtensionAPI, type ExtensionContext, getAgentDir, getSettingsListTheme } from "@earendil-works/pi-coding-agent";
-import { Container, SettingsList, Text, truncateToWidth, type TUI } from "@earendil-works/pi-tui";
+import { Container, SettingsList, Text, truncateToWidth, type TUI, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { type Child, liveOnFile, piInvocation, snapshot, startChild } from "./child.ts";
 import { dropForkDrift, endedStates, forkFileText, inspectSessionFile, interruptedRecords, restoreRecords, sanitizeSessionText, type SubagentRecord } from "./fork.ts";
+import { INSPECTOR_OVERLAY_OPTIONS, SubagentInspectorPanel } from "./inspector.ts";
 import {
 	type ChildMode,
 	childPrompt,
@@ -47,10 +48,12 @@ import {
 	resultView,
 	statusReport,
 	stopReply,
+	SubagentMessageCard,
 	visibleChildren,
 	WIDGET_FIELDS,
 	type WidgetField,
-	widgetLines,
+	type WidgetRow,
+	widgetRows,
 	writeSubagentSettings,
 } from "./ui.ts";
 
@@ -98,6 +101,55 @@ export default function (pi: ExtensionAPI) {
 	let allowNested = ENV_ALLOW_NESTED;
 	let closing = false;
 	let minimized = false;
+	let widgetMounted = false;
+	let currentWidgetRows: WidgetRow[] = [];
+	let inspecting = false;
+	let activeInspector: SubagentInspectorPanel | undefined;
+
+	const openInspector = async (targetId: number | undefined, ctx: ExtensionContext) => {
+		if (!ctx.hasUI || inspecting) return;
+		inspecting = true;
+		try {
+			if (!children.length) {
+				ctx.ui.notify("No sub-agent to inspect.", "info");
+				return;
+			}
+			let initialId = targetId;
+			if (initialId !== undefined) {
+				if (!children.some((c) => c.id === initialId)) {
+					ctx.ui.notify(`Sub-agent #${initialId} not found.`, "warning");
+					return;
+				}
+			} else {
+				const visible = visibleChildren(children, dismissed, finished);
+				const pool = visible.length ? visible : children;
+				if (pool.length === 1) {
+					initialId = pool[0].id;
+				} else {
+					const labels = pool.map((c) => `#${c.id} [${c.status}] ${oneLine(c.label || c.task)}`);
+					const picked = await ctx.ui.select("Inspect sub-agent", labels);
+					if (!picked) return;
+					const idx = labels.indexOf(picked);
+					if (idx < 0) return;
+					initialId = pool[idx].id;
+				}
+			}
+			const hideThinkingBlock = Boolean((pi.getSettings() as { hideThinkingBlock?: boolean }).hideThinkingBlock);
+			const selectedId = initialId;
+			await ctx.ui.custom<void>(
+				(tui, theme, _kb, done) => {
+					const panel = new SubagentInspectorPanel(tui, theme, { getChildren: () => children, initialId: selectedId, hideThinkingBlock }, () => done(undefined));
+					activeInspector = panel;
+					return panel;
+				},
+				{ overlay: true, overlayOptions: INSPECTOR_OVERLAY_OPTIONS },
+			);
+		} finally {
+			activeInspector?.dispose();
+			activeInspector = undefined;
+			inspecting = false;
+		}
+	};
 
 	/** Keep terminal tab indicators (OSC 7501 + OSC 9;4) active while background sub-agents run and the main agent is idle. */
 	const syncTerminalStatus = () => {
@@ -130,19 +182,35 @@ export default function (pi: ExtensionAPI) {
 		const visible = visibleChildren(children, dismissed, finished);
 		const sessions = session.sessionManager;
 		const mainCost = sessions.getBranch().reduce((sum, e) => sum + (e.type === "message" && e.message.role === "assistant" ? e.message.usage?.cost?.total || 0 : 0), 0);
-		const lines = widgetLines(visible, session.ui.theme, Date.now(), widgetFields, minimized, { name: sessions.getSessionName(), cost: mainCost }, widgetColors);
-		session.ui.setWidget(
-			"subagents",
-			lines.length
-				? (tui: TUI) => {
-						tuiRef = tui;
-						queueMicrotask(syncTerminalStatus);
-						return { render: (w: number) => lines.map((l) => truncateToWidth(l, w)), invalidate() {} };
-					}
-				: undefined,
-		);
+		currentWidgetRows = widgetRows(visible, session.ui.theme, Date.now(), widgetFields, minimized, { name: sessions.getSessionName(), cost: mainCost }, widgetColors);
+		if (!currentWidgetRows.length) {
+			if (widgetMounted) {
+				widgetMounted = false;
+				session.ui.setWidget("subagents", undefined);
+			}
+		} else if (!widgetMounted) {
+			widgetMounted = true;
+			session.ui.setWidget("subagents", (tui: TUI) => {
+				tuiRef = tui;
+				queueMicrotask(syncTerminalStatus);
+				return {
+					render: (w: number) => currentWidgetRows.map((r) => truncateToWidth(r.text, w)),
+					handleMouse: (event: TuiMouseEvent) => {
+						if (event.type !== "click" || event.button !== "left") return undefined;
+						const row = currentWidgetRows[event.y];
+						if (!row?.childId || !session) return undefined;
+						void openInspector(row.childId, session);
+						return { handled: true, render: false };
+					},
+					invalidate() {},
+				};
+			});
+		} else {
+			tuiRef?.requestRender();
+		}
+		activeInspector?.onUpdate();
 		syncTerminalStatus();
-		const anyRunning = lines.length > 0 && running > 0;
+		const anyRunning = currentWidgetRows.length > 0 && running > 0;
 		if (anyRunning && !timer) timer = setInterval(refresh, 1000);
 		if (!anyRunning) {
 			clearInterval(timer);
@@ -369,8 +437,8 @@ export default function (pi: ExtensionAPI) {
 		renderCall: (args, theme) => new Text(theme.fg("toolTitle", theme.bold("subagent_stop ")) + theme.fg("accent", `#${args.id ?? ""}`), 0, 0),
 	});
 
-	pi.registerMessageRenderer("subagent", (message, { expanded }, theme) =>
-		resultView(typeof message.content === "string" ? message.content : "", expanded, theme),
+	pi.registerMessageRenderer("subagent", (message, { expanded, outputPad }, theme) =>
+		new SubagentMessageCard(typeof message.content === "string" ? message.content : "", expanded, outputPad ?? 1, theme),
 	);
 
 	const openSettings = async (ctx: ExtensionContext) => {
@@ -536,12 +604,19 @@ export default function (pi: ExtensionAPI) {
 		const trimmed = args.trim();
 		if (trimmed === "minimize" || trimmed === "hide") return toggleMinimize(ctx);
 		if (trimmed === "settings") return openSettings(ctx);
+		if (trimmed === "inspect" || trimmed.startsWith("inspect ")) {
+			const rawId = trimmed.slice("inspect".length).trim().replace(/^#/, "");
+			if (!rawId) return openInspector(undefined, ctx);
+			const id = Number(rawId);
+			if (!Number.isInteger(id) || id <= 0) return ctx.ui.notify("Usage: /sa inspect [id]", "warning");
+			return openInspector(id, ctx);
+		}
 		if (trimmed === "spawn" || trimmed.startsWith("spawn ")) return runSpawn(trimmed.slice("spawn".length), ctx);
-		ctx.ui.notify("Usage: /sa [spawn [--fresh] [--model] [--thinking] <task> | minimize | hide | settings]", "info");
+		ctx.ui.notify("Usage: /sa [spawn [--fresh] [--model] [--thinking] <task> | inspect [id] | minimize | hide | settings]", "info");
 	};
 
 	const commandSpec = {
-		description: "Manage sub-agents: /subagents [spawn | minimize | hide | settings] (alias: /sa)",
+		description: "Manage sub-agents: /subagents [spawn | inspect | minimize | hide | settings] (alias: /sa)",
 		getArgumentCompletions: (prefix: string) => subagentsCompletions(prefix, session ? availableModels(session) : []),
 		handler: handleCommand,
 	};
@@ -564,6 +639,8 @@ export default function (pi: ExtensionAPI) {
 	// Read at session_start: settings, persisted history, and any live children handed off across `/reload`.
 	pi.on("session_start", (_event, ctx) => {
 		closing = false;
+		widgetMounted = false;
+		currentWidgetRows = [];
 		session = ctx;
 		currentSessionFile = ctx.sessionManager.getSessionFile();
 		const settings = pi.getSettings() as { "pi-minimal"?: { subagents?: Record<string, unknown> } };
@@ -658,6 +735,11 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_shutdown", () => {
 		const sessionFile = currentSessionFile;
 		closing = true;
+		activeInspector?.dispose();
+		activeInspector = undefined;
+		inspecting = false;
+		widgetMounted = false;
+		currentWidgetRows = [];
 		session = undefined;
 		agentRunning = false;
 		clearInterval(timer);

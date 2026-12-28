@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { getMarkdownTheme, keyHint, type Theme, type ThemeColor } from "@earendil-works/pi-coding-agent";
-import { type Component, Container, Markdown, Text } from "@earendil-works/pi-tui";
+import { Box, type Component, Container, Markdown, MouseRegion, Spacer, Text } from "@earendil-works/pi-tui";
 import type { Child, ChildSnapshot, Status } from "./child.ts";
 import type { SubagentRecord } from "./fork.ts";
 
@@ -137,13 +137,13 @@ export function writeSubagentSettings(filePath: string, patch: Record<string, un
 	writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`);
 }
 
-const oneLine = (text: string, max: number) => {
+export const oneLine = (text: string, max: number) => {
 	const line = text.replace(/\s+/g, " ").trim();
 	return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
-const duration = (ms: number) => {
-	const s = Math.round(ms / 1000);
+export const duration = (ms: number) => {
+	const s = Math.max(0, Math.round(ms / 1000));
 	return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s`;
 };
 
@@ -161,14 +161,14 @@ function colorContext(tokens: number, window: number, paint: Paint): string {
 	return paint("tokens", text, ratio >= 0.85 ? "error" : ratio >= 0.6 ? "warning" : undefined);
 }
 
-const STATUS_STYLE: Record<Status, { glyph: string; color: "warning" | "success" | "error" | "muted" }> = {
+export const STATUS_STYLE: Record<Status, { glyph: string; color: "warning" | "success" | "error" | "muted" }> = {
 	running: { glyph: "◐", color: "warning" },
 	done: { glyph: "✓", color: "success" },
 	failed: { glyph: "✗", color: "error" },
 	stopped: { glyph: "○", color: "muted" },
 };
 
-const shortModel = (model: string) => model.split("/").at(-1) ?? model;
+export const shortModel = (model: string) => model.split("/").at(-1) ?? model;
 const shortThinking = (level: string) => (level === "medium" ? "med" : level === "minimal" ? "min" : level);
 
 const THINKING_COLOR: Record<string, Parameters<Theme["fg"]>[0]> = {
@@ -205,7 +205,13 @@ const FIELD_RENDERERS: Record<Exclude<WidgetField, "id" | "summary">, (node: Chi
 
 const META_ORDER: Exclude<WidgetField, "id" | "summary">[] = ["context", "group", "model", "thinking", "activity", "tools", "tokens", "cost", "elapsed"];
 
-function renderNode(node: ChildSnapshot, path: string, prefix: string, isLast: boolean, paint: Paint, now: number, show: Set<WidgetField>, out: string[]) {
+export interface WidgetRow {
+	text: string;
+	/** Top-level sub-agent id for mouse hit-testing; undefined on headers. */
+	childId?: number;
+}
+
+function renderNode(node: ChildSnapshot, path: string, prefix: string, isLast: boolean, paint: Paint, now: number, show: Set<WidgetField>, out: WidgetRow[], rootChildId: number) {
 	const active = node.status === "running";
 	const sep = paint("separator", " › ");
 	const branch = paint("branch", `${prefix}${isLast ? "└─ " : "├─ "}`);
@@ -218,9 +224,9 @@ function renderNode(node: ChildSnapshot, path: string, prefix: string, isLast: b
 	const icon = active ? paint("status", glyph, color) : paint.dim(glyph);
 	const id = show.has("id") ? `${shade(paint, "id", active, `#${path}`)} ` : "";
 	const name = active ? label : paint.dim(label);
-	out.push(`${branch}${icon} ${id}${name}${meta ? `${sep}${meta}` : ""}${summary}`);
+	out.push({ text: `${branch}${icon} ${id}${name}${meta ? `${sep}${meta}` : ""}${summary}`, childId: rootChildId });
 	const nextPrefix = `${prefix}${isLast ? "   " : "│  "}`;
-	(node.children ?? []).forEach((kid, idx, kids) => renderNode(kid, `${path}.${kid.id}`, nextPrefix, idx === kids.length - 1, paint, now, show, out));
+	(node.children ?? []).forEach((kid, idx, kids) => renderNode(kid, `${path}.${kid.id}`, nextPrefix, idx === kids.length - 1, paint, now, show, out, rootChildId));
 }
 
 function minimizedSummary(children: Child[], paint: Paint, now: number, show: Set<WidgetField>, rootCost: number): string {
@@ -263,20 +269,20 @@ function groupTreeEntries(nodes: ChildSnapshot[]): TreeEntry[] {
 
 const humanizeGroup = (name: string) => name.replace(/[-_]+/g, " ");
 
-function renderGroup(name: string, members: ChildSnapshot[], isLast: boolean, paint: Paint, now: number, show: Set<WidgetField>, out: string[]) {
+function renderGroup(name: string, members: ChildSnapshot[], isLast: boolean, paint: Paint, now: number, show: Set<WidgetField>, out: WidgetRow[]) {
 	const active = members.some((m) => m.status === "running");
 	const branch = paint("branch", isLast ? "└─ " : "├─ ");
 	const done = members.filter((m) => m.status === "done").length;
 	const title = `◈ group: ${humanizeGroup(name).toLowerCase()}`;
 	const count = `(${done}/${members.length})`;
 	const header = active ? `${title} ${paint("count", count)}` : paint.dim(`${title} ${count}`);
-	out.push(`${branch}${header}`);
+	out.push({ text: `${branch}${header}` });
 	const nextPrefix = isLast ? "   " : "│  ";
-	members.forEach((m, idx) => renderNode({ ...m, group: undefined }, `${m.id}`, nextPrefix, idx === members.length - 1, paint, now, show, out));
+	members.forEach((m, idx) => renderNode({ ...m, group: undefined }, `${m.id}`, nextPrefix, idx === members.length - 1, paint, now, show, out, m.id));
 }
 
-/** The widget above the editor: a Todos-style tree (or minimized one-line summary) of visible sub-agents. */
-export function widgetLines(children: Child[], theme: Theme, now: number, fields: WidgetField[] = DEFAULT_FIELDS, minimized = false, root?: { name?: string; cost?: number }, colors?: WidgetColors): string[] {
+/** The widget rows above the editor, with each sub-agent row mapped to its top-level `childId` for click handling. */
+export function widgetRows(children: Child[], theme: Theme, now: number, fields: WidgetField[] = DEFAULT_FIELDS, minimized = false, root?: { name?: string; cost?: number }, colors?: WidgetColors): WidgetRow[] {
 	if (!children.length) return [];
 	const paint = makePaint(theme, colors);
 	const show = new Set<WidgetField>(fields);
@@ -285,8 +291,11 @@ export function widgetLines(children: Child[], theme: Theme, now: number, fields
 	const title = root?.name?.trim() ? oneLine(root.name.trim(), 48).toLowerCase() : "main agent";
 	const cost = !minimized && show.has("cost") && rootCost > 0 ? `${paint("separator", " › ")}${paint("cost", `$${rootCost.toFixed(2)}`)}` : "";
 	const header = `${paint("marker", "●")} ${title} ${paint("count", `(${done}/${children.length})`)}${cost}`;
-	if (minimized) return [`${header}${minimizedSummary(children, paint, now, show, rootCost)}`];
-	const lines = [header];
+	if (minimized) {
+		const fallbackId = (children.find((c) => c.status === "running") ?? children[0])?.id;
+		return [{ text: `${header}${minimizedSummary(children, paint, now, show, rootCost)}`, childId: fallbackId }];
+	}
+	const rows: WidgetRow[] = [{ text: header }];
 	const nodes: ChildSnapshot[] = children.map((c) => ({
 		id: c.id,
 		label: c.label || c.task,
@@ -308,10 +317,15 @@ export function widgetLines(children: Child[], theme: Theme, now: number, fields
 	const entries = groupTreeEntries(nodes);
 	entries.forEach((entry, idx) => {
 		const isLast = idx === entries.length - 1;
-		if (entry.kind === "group") renderGroup(entry.name, entry.members, isLast, paint, now, show, lines);
-		else renderNode(entry.node, `${entry.node.id}`, "", isLast, paint, now, show, lines);
+		if (entry.kind === "group") renderGroup(entry.name, entry.members, isLast, paint, now, show, rows);
+		else renderNode(entry.node, `${entry.node.id}`, "", isLast, paint, now, show, rows, entry.node.id);
 	});
-	return lines;
+	return rows;
+}
+
+/** The widget above the editor: a Todos-style tree (or minimized one-line summary) of visible sub-agents. */
+export function widgetLines(children: Child[], theme: Theme, now: number, fields: WidgetField[] = DEFAULT_FIELDS, minimized = false, root?: { name?: string; cost?: number }, colors?: WidgetColors): string[] {
+	return widgetRows(children, theme, now, fields, minimized, root, colors).map((r) => r.text);
 }
 
 const childHeader = (child: Child) => {
@@ -382,6 +396,96 @@ export function resultView(text: string, expanded: boolean, theme: Theme): Compo
 	if (lines.length > 3) preview.push(theme.fg("muted", `… ${lines.length - 3} more lines, ${keyHint("app.tools.expand", "to expand")}`));
 	box.addChild(new Text(preview.join("\n"), 0, 0));
 	return box;
+}
+
+/** Parse a sub-agent message into headline, verbatim body (without the leading untrusted label), and optional trailing meta line. */
+function splitMessageParts(text: string): { first: string; body: string; meta: string } {
+	const trimmed = text.trim();
+	const nl = trimmed.indexOf("\n");
+	if (nl < 0) return { first: trimmed, body: "", meta: "" };
+	const first = trimmed.slice(0, nl);
+	let rest = trimmed.slice(nl + 1).trim();
+	let meta = "";
+	const tailIdx = rest.lastIndexOf("\n\n");
+	const tail = tailIdx >= 0 ? rest.slice(tailIdx + 2).trim() : rest;
+	if (/(?:^| · )Session: /.test(tail)) {
+		meta = tail;
+		rest = tailIdx >= 0 ? rest.slice(0, tailIdx).trim() : "";
+	}
+	if (rest === UNTRUSTED_OUTPUT) rest = "";
+	else if (rest.startsWith(`${UNTRUSTED_OUTPUT}\n`)) rest = rest.slice(UNTRUSTED_OUTPUT.length + 1);
+	return { first, body: rest, meta };
+}
+
+/**
+ * Custom message card for background sub-agent reports: styled like pi's built-in system cards
+ * (`customMessageBg`, `[subagent]` label) and clickable to toggle expand/collapse independently.
+ */
+export class SubagentMessageCard extends Box {
+	private _expanded: boolean;
+	private readonly parts: { first: string; body: string; meta: string };
+	private readonly theme: Theme;
+
+	constructor(text: string, expanded: boolean, outputPad: number, theme: Theme) {
+		super(outputPad, 1, (t) => theme.bg("customMessageBg", t));
+		this.parts = splitMessageParts(text);
+		this._expanded = expanded;
+		this.theme = theme;
+		this.rebuild();
+	}
+
+	get expanded(): boolean {
+		return this._expanded;
+	}
+
+	setExpanded(expanded: boolean): void {
+		if (this._expanded === expanded) return;
+		this._expanded = expanded;
+		this.rebuild();
+	}
+
+	private rebuild(): void {
+		this.clear();
+		const { first, body, meta } = this.parts;
+		const content = new Container();
+		const label = this.theme.fg("customMessageLabel", this.theme.bold("[subagent]"));
+		const head = first ? ` ${this.theme.fg(headlineColor(first), first)}` : "";
+		content.addChild(new Text(`${label}${head}`, 0, 0));
+
+		if (!body) {
+			if (meta) {
+				content.addChild(new Spacer(1));
+				content.addChild(new Text(this.theme.fg("dim", meta), 0, 0));
+			}
+			this.addChild(content);
+			return;
+		}
+
+		content.addChild(new Spacer(1));
+		if (this._expanded) {
+			content.addChild(
+				new Markdown(body, 0, 0, getMarkdownTheme(), {
+					color: (t) => this.theme.fg("customMessageText", t),
+				}),
+			);
+			content.addChild(new Spacer(1));
+			content.addChild(new Text(this.theme.fg("dim", meta ? `${meta} · click to collapse` : "click to collapse"), 0, 0));
+		} else {
+			const lines = body.split("\n");
+			const preview = lines.slice(0, 3).map((line) => this.theme.fg("customMessageText", line));
+			const more = lines.length > 3 ? `… ${lines.length - 3} more lines · ` : "";
+			const hint = this.theme.fg("muted", `${more}click or ${keyHint("app.tools.expand", "to expand")}`);
+			content.addChild(new Text([...preview, hint].join("\n"), 0, 0));
+		}
+
+		this.addChild(
+			new MouseRegion(content, (event) => {
+				if (event.type !== "click" || event.button !== "left") return undefined;
+				this.setExpanded(!this._expanded);
+				return { handled: true };
+			}),
+		);
+	}
 }
 
 /** Reply of `subagent_stop`: the session path and resume hint stay, as in the stop notice. */

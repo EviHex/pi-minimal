@@ -49,9 +49,18 @@ inactive. See `README.md` for users.
   parallel when the model calls several at once.
 - Groups: children sharing `group` wake the agent once, when the last one ends (`deliverLater`
   sets `triggerTurn: false` for the others).
-- Commands: `/sa` (alias `/subagents`) with `spawn`, `minimize` (`hide`), `settings`, plus
+- Commands: `/sa` (alias `/subagents`) with `spawn`, `inspect`, `minimize` (`hide`), `settings`, plus
   short aliases `/ss` (spawn), `/subtask` (forked spawn with current model/thinking, raw task),
-  and `/sh` (hide/minimize). Settings are `fields` (default: `model`,
+  and `/sh` (hide/minimize). Clicking any row in the live widget opens `SubagentInspectorPanel`
+  (a read-only overlay reusing the `sliceViewport` / rounded-border pattern from `btw`, with
+  `←`/`→` switching and wheel/`PgUp`/`PgDn` scrolling); `/sa inspect [id]` is the keyboard fallback
+  when mouse hit-testing is unavailable.
+- `subtask` alias: `TOOL_DESCRIPTION` notes `background fork ("subtask")` (~3 tokens) instead of registering a separate `subtask` tool, since default `subagent` already uses the parent's model, thinking level, and forked context.
+- Message cards: background `customType: "subagent"` messages render via `SubagentMessageCard`
+  (`Box` with `customMessageBg` and `[subagent]` label, wrapped in `MouseRegion` so a left-click
+  toggles expand/collapse independently alongside global `Ctrl+O`). Foreground tool results still use
+  `resultView` inside pi's `ToolExecutionComponent`.
+- Settings: `fields` (default: `model`,
   `activity`, `tools`, `elapsed` — minimal by default; extra columns opt-in), `allowNested`
   (children may spawn), `guidelines` and `guidelinesOverride` (below), `finished`, `colors`
   and `colorOverrides`, written by `/sa settings` (all but `colorOverrides`) under
@@ -168,11 +177,12 @@ inactive. See `README.md` for users.
 
 ## Files
 
-- `index.ts` — tool, commands, events, delivery, widget refresh.
+- `index.ts` — tool, commands, events, delivery, persistent clickable widget, inspector launch.
 - `fork.ts` — `forkBranch`, `forkFileText`, `dropForkDrift` (pure).
-- `child.ts` — `startChild` (spawn, JSONL events), `apply`, `outcome`, `piInvocation`
+- `child.ts` — `startChild` (spawn, JSONL events), `apply` (including transient streaming deltas and active tool), `outcome`, `piInvocation`
   (copied from pi's `examples/extensions/subagent`).
-- `ui.ts` — widget lines and colours (`Paint`), `finished` and colour parsing, settings writer, `statusReport`, `resultView` (tool result and result messages).
+- `inspector.ts` — `SubagentInspectorPanel` overlay and `sliceViewport` (read-only live viewer).
+- `ui.ts` — `widgetRows`/`widgetLines` and colours (`Paint`), `finished` and colour parsing, settings writer, `statusReport`, `resultView` (tool results), `SubagentMessageCard`/`messageCardView` (clickable message cards).
 - `prompts.ts` — `LEVELS`, `parseGuidelines`, `subagentsSection`, tool descriptions, child prompt, `/sa spawn` note.
 - `test.ts` — `node:test`; children are `node -e` scripts that print JSONL like pi.
 - `README.md` — usage, commands, and settings (single source).
@@ -183,7 +193,7 @@ inactive. See `README.md` for users.
 - `npm run check -w subagents`. `index.ts` is checked by hand: a parent in `--mode json`
   (foreground, nested) or `--mode rpc` (background, `abort`) with a copy of the agent dir
   whose settings load this package (`PI_CODING_AGENT_DIR`, children inherit it).
-- Not run in a live pi: the menu and the section in a real prompt. The `/sa settings` flow
+- Not run in a live pi: the menu, the section in a real prompt, and live TUI mouse hit-testing for `SubagentMessageCard` and `SubagentInspectorPanel`. The `/sa settings` flow
   (cycling, editor, saving) runs in `test.ts` against fake `pi`, `ctx.ui` and keystrokes.
 - Mutation survivors left: equivalent `??`/`||` swaps, the Bun branch of `piInvocation`
   (only differs inside Bun), and the SIGKILL fallback (5 s; marked `shortcut:`).

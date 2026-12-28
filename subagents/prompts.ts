@@ -79,7 +79,7 @@ export const guidelinesOverrideHelp = (override: string) => {
 /** The `guidelinesOverride` value for text saved in the editor: its lines, or `undefined` when blank (clears the override). */
 export const overrideLines = (text: string) => (text.trim() ? text.trim().split("\n") : undefined);
 
-export const TOOL_DESCRIPTION = `Start or resume a sub-agent with your tools; only its final report returns. Default: background fork, delivered later as a message.`;
+export const TOOL_DESCRIPTION = `Start or resume a sub-agent with your tools; only its final report returns. Default: background fork ("subtask"), delivered later as a message.`;
 
 /** Frozen list of models the agent may pass to `model`: enabled models first, then the current provider's, then the rest. */
 export function formatModelShortlist(models: ModelRef[], enabledModels: string[] = [], currentProvider?: string, max = 15): string {
@@ -275,6 +275,7 @@ export function spawnCompletions(argumentText: string, models: ModelRef[]) {
 
 const SUBCOMMANDS = [
 	{ name: "spawn", value: "spawn ", description: "Start a background sub-agent [--fresh] [--model] [--thinking] <task> (alias: /ss)" },
+	{ name: "inspect", value: "inspect ", description: "Open a live viewer overlay for a sub-agent [id]" },
 	{ name: "minimize", value: "minimize", description: "Toggle the widget between full tree and one-line summary (alias: /sh)" },
 	{ name: "hide", value: "hide", description: "Alias for minimize: toggle the widget between full tree and one-line summary (alias: /sh)" },
 	{ name: "settings", value: "settings", description: "Change settings: guidelines, nested sub-agents, widget fields" },

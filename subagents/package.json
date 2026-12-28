@@ -1,6 +1,6 @@
 {
   "name": "@pi-minimal/subagents",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Run background sub-agents that fork your conversation and hit the prompt cache, so you pay only for the new task. Adds the subagent tool, parallel groups, and /sa to spawn, track, and configure them in a live widget.",
   "type": "module",
   "keywords": [
@@ -50,6 +50,7 @@
     "index.ts",
     "child.ts",
     "fork.ts",
+    "inspector.ts",
     "prompts.ts",
     "ui.ts",
     "README.md",
